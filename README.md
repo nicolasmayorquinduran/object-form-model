@@ -1,427 +1,387 @@
-Form Object Model and its use case in React
+# @developing-out-of-curiosity-ts/object-form-model
 
-The form model  architecture decouples form logic from the UI layer by splitting it into two packages: Form Object Model, a framework-agnostic TypeScript library built with OOP and design patterns that encapsulates state, validation rules, value transformations, and payload construction within a clean domain layer; and useTypedForm, a lightweight React adapter that subscribes the view to state updates emitted by the Form instance as events occur. By keeping business rules and state management outside the framework's lifecycle, the core remains portable, maintainable, and easy to test, while React simply reacts and renders.
+> Framework-agnostic TypeScript library for form state, validation, and payload construction.
 
-Why Replace Native Validations with Additional JavaScript?
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](https://www.typescriptlang.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Client-side form management in JavaScript is not a security layer—anything running in the browser can be inspected or bypassed, so definitive validation and authorization always belong on the server. Instead, this hook exists to solve user experience, state predictability, and end-to-end type safety. By decoupling visual formatting masks from raw domain values, tracking granular field metadata (touched and dirty states), and enforcing strict TypeScript mappings to your target payload, it keeps complex forms clean and maintainable without confusing UI ergonomics with backend security.
+---
 
-Understanding the Form Structure
+## Overview
 
-Form children can have a set of attributes that affect their validation, producing specific validity states when any of them fail:
+`object-form-model` decouples form logic from the UI layer by keeping state, validation rules, value transformations, and payload construction inside a pure TypeScript domain layer. Any framework adapter (React, Vue, Svelte, plain DOM) can subscribe to the form and render it; the core never knows which one is running.
 
-Form Children:
+The library models forms the same way a browser does: validation rules are properties of the element, not of the payload. Each field has a _validation set_ — a class determined by its element kind — and that set evaluates a standardized `ValidatorInput` contract rather than raw DOM nodes. This keeps the core unit-testable without a browser.
 
-Select
-Textarea
-Input (and its types): 
-button
-checkbox
-color
-date
-datetime-local
-email
-file
-hidden
-image
-month
-number
-password
-radio
-range
-reset
-search
-submit
-tel
-text
-time
-url
-week
+> **Not a security layer.** Client-side validation can always be bypassed. Definitive validation and authorization belong on the server. This library solves user experience, state predictability, and end-to-end type safety.
 
-VALIDATION SETS
+---
 
-Form children can have a set of attributes that affect their validation, producing the corresponding validity states when any of them fail:
+## Installation
 
+```bash
+npm install @developing-out-of-curiosity-ts/object-form-model
+```
 
-Attribute
-Validity state
-Required
-valueMissing
-Min
-rangeUnderflow
-Max
-rangeOverflow
-Min length
-tooShort
-Max length
-tooLong
-Step
-stepMismatch
-Type
-typeMismatch
-Pattern
-patternMismatch
+---
 
+## Architecture
 
-Each form child can have a set of validations, and different form children can share the same validation rules. The rules are mapped as follows:
+Three layers compose the full pipeline:
 
-Validations Set
-Element
-Type
-class FileValidations
-Input
-file
-class BooleanValidations
-Input
-checkbox (standalone)
-class NumberValidations
-Input
-number
+```
+DOM Element → FormControl (buildValidatorInput) → ValidationsTemplate → TypedForm (.payload)
+```
 
+1. **Input extraction (`FormControl`)** — receives a DOM element via a framework adapter and builds a unified `ValidatorInput` object, normalizing all element properties into a single contract.
+2. **Validation (`ValidationsTemplate`)** — evaluates `ValidatorInput` with full type safety, destructuring only the fields it needs, without branching on element kinds.
+3. **Payload construction (`TypedForm`)** — aggregates every field's `payloadValue` into a fully typed `Payload` DTO when the form is valid, or into `partialPayload` (with `undefined` for invalid fields) at any time.
 
-Input 
-range
-class SingleOptionValidations
-Select
-single
+### State update flow
 
+`TypedForm` is configured with a `controlConstructors` registry — a map of `ElementKind → FormControl subclass` — so it knows which class to instantiate for each field. When the framework detects a change it calls `form.updateField(field, element)`, which runs `updateControl(element)` on only the matching control and returns a new `TypedForm` with that one control replaced.
 
-Input
-radio
-class MultipleOptionValidations
-Select
-Multiple
+```
+framework event → form.updateField(field, element) → control.updateControl(element) → new TypedForm
+```
 
+---
 
-Input
-Checkbox (multiple)
-class TextValidations
-Textarea
--
+## Core Concepts
 
+### `ValidatorInput`
 
-Input
-text
+The unified contract between DOM elements and validators. The element adapter builds this object so validators never touch the DOM directly.
 
-
-Input
-search
-
-
-Input
-hidden
-
-
-Input
-password
-class SpecificPatternValidations
-Input
-email
-
-
-Input
-phone
-
-
-Input
-tel
-
-
-Input
-url
-
-
-Input
-color
-class TimeValidations
-Input
-time
-
-
-Input
-week
-
-
-Input
-Month
-
-
-Input
-Date
-
-
-Input
-Date time local
-
-
-
-Different kinds of form children can share the same validation set if:
-
-All validation methods expect the same input type.
-The validation methods work properly without relying on conditions tied to specific child attributes.
-
-Form: From UI to API Payload
-
-Instead of storing payloadValue inside FormControl or relying on a generic unknown -> T parser layer, each control extracts and normalizes native DOM values into a single, unified ValidatorInput contract. Because not all target properties exist directly on raw DOM elements or events (such as normalized abstractions like valueAsText or valueAsArray), FormControl receives the DOM element instance (or event target) and utilizes a dedicated builder method (such as buildValidatorInput(element)) to construct the standardized object expected by all validators.
-
-
-
-
-
-
-export interface ValidatorInput {
-  valueAsText: string;
-  valueAsNumber: number;
-  valueAsDate: Date | null;
-  checked: boolean;
-  files: File[];
-  valueAsArray: string[];
+```ts
+interface OptionsValue {
+  selected:  string[]; // chosen values
+  available: string[]; // all valid options
 }
 
+interface ValidatorInput {
+  valueAsText:   string;
+  valueAsNumber: number;
+  valueAsDate:   Date | null;
+  checked:       boolean;
+  files:         File[];
+  valueAsArray:  OptionsValue;
+}
+```
 
-Note: For <input type="datetime-local">, valueAsDate is normalized via valueAsDate ?? (Number.isNaN(valueAsNumber) ? null : new Date(valueAsNumber)), while valueAsText maps from element.value and valueAsArray collects selected values (such as selected <option> values in <select multiple> or checked values in a checkbox group).
-Pipeline Architecture:
-DOM Event -> FormControl (buildValidatorInput) -> ValidationSet -> form.getPayload(adapters) -> Payload DTO
-1. Input Extraction (FormControl): The FormControl receives the DOM element instance and builds the unified ValidatorInput object via its builder method, standardizing all control attributes.
-2. Validation (ValidationSet): Evaluates the unified ValidatorInput directly with full type safety—destructuring only the specific properties it requires—without needing to branch on element kinds or handle unknown types.
-3. Payload Construction (form.getPayload(adapters)): The FormControl remains unaware of the final API contract. form.getPayload() accepts a typed configuration object of adapter functions—one per payload property—transforming each control's validated input contract into the exact target Payload DTO shape.
-There are four possible validation results:
-Valid / Invalid: The input contract was evaluated against a configured validation rule and passed or failed.
-Not applicable: The validation rule does not logically apply to that data type (for example, validating string length on a number).
-Undefined: The validation rule was not configured.
+> **`valueAsArray` for option sets:** for `<select multiple>` and grouped checkboxes, `selected` holds the checked values. For `<select>` (single) and radio groups, the adapter populates `available` with every available option so the Type rule can validate without extra config.
 
+> **`datetime-local` normalization:** `valueAsDate` is computed as `element.valueAsDate ?? (Number.isNaN(element.valueAsNumber) ? null : new Date(element.valueAsNumber))`.
 
+---
 
+### `ValidationStrategy`
 
+A single validation rule. Each concrete strategy receives a typed `validationParameter` and an optional `errorMessage`, implements `isValid(input)` against `ValidatorInput`, and belongs to one of four outcome states:
 
-VALIDATIONS RULES BY VALIDATIONS SET
+| `ValidationResultEnum` | Meaning |
+|---|---|
+| `Valid` | Rule evaluated and passed |
+| `Invalid` | Rule evaluated and failed |
+| `NotApplicable` | Rule does not logically apply to this data type |
+| `Undefined` | Rule was not configured |
 
-class NumberValidations
+```ts
+abstract class ValidationStrategy<ValidationParameter> {
+  abstract readonly errorType: ValidationType; // matches browser's ValidityState key
+  abstract isValid(input: ValidatorInput): boolean;
+  getErrorMessage(): string | undefined;
+  getValidationParameter(): ValidationParameter;
+}
+```
 
-Applicable elements: <input type="number">, <input type="range">
-Control input properties used: valueAsText, valueAsNumber
+---
 
+### `ValidationsTemplate`
 
+A set of `ValidationStrategy` constructors for one kind of form element. It owns the mapping from `HTMLValidationAttributes` keys to strategy classes and exposes `isValid` as a `ValidationResultEnum`.
 
-Validation
-Rule for isValid
-Required
-Valid if valueAsText.trim().length > 0 and !Number.isNaN(valueAsNumber).
-Min
-Valid if !Number.isNaN(valueAsNumber) and valueAsNumber >= min.
-Max
-Valid if !Number.isNaN(valueAsNumber) and valueAsNumber <= max.
-Min length
-Not applicable
-Max length
-Not applicable
-Step
-Valid if (valueAsNumber - base) % step === 0.
-Type
-Valid if valueAsText === "" or Number.isFinite(valueAsNumber).
-Pattern
-Valid if valueAsText matches the configured regex pattern.
+```ts
+const validations = new TextValidations({
+  constructors: {
+    required:  { validationParameter: true,  errorMessage: "This field is required." },
+    minLength: { validationParameter: 5,     errorMessage: "At least 5 characters." },
+  },
+  valueToValidate: { valueAsText: "hi", ... },
+});
 
+validations.isValid; // ValidationResultEnum.Invalid — too short
+```
 
-class ColorValidations
-Applicable elements: <input type="color">
-Control input properties used: valueAsText
-Validation
-Rule for isValid
-Required
-Valid if valueAsText.length > 0.
-Min
-Not applicable
-Max
-Not applicable
-Min length
-Not applicable
-Max length
-Not applicable
-Step
-Not applicable
-Type
-Valid if valueAsText matches a valid CSS hexadecimal color format (#rrggbb).
-Pattern
-Valid if valueAsText matches the configured regex pattern.
+---
 
+### `FormControl`
 
+Immutable state of one field, generic on `Payload`, the key `K`, and the element type `Element`. Each operation returns a **new** control when something changes and the **same** control when nothing does.
 
-class FileValidations
+| Property / Method | Description |
+|---|---|
+| `payloadValue` | Current value; `undefined` while the field is not valid |
+| `defaultValue` | The field's default value |
+| `validationState` | Result of running all configured rules |
+| `isTouched` | `true` after `blur()` or `click()` |
+| `isFocused` | `true` after `focus()`, `false` after `blur()` |
+| `hasChanged` | `true` when current value differs from default |
+| `updateControl(element)` | Reads the element and returns a new control |
+| `patchValue(value)` | New default; also updates current value if unchanged |
+| `setValue(value)` | New current value only; never changes the default |
+| `reset()` | Restores default value, clears touched state |
 
-Applicable elements: <input type="file">
-Control input properties used: files
+---
 
+### `TypedForm`
 
+Aggregates all `FormControl` instances and derives form-level state. Immutable and framework-agnostic — no framework state, no events.
 
-Validation
-Rule for isValid
-Required
-Valid if files.length > 0 and each File is defined with a non-empty name.
-Min
-Not applicable
-Max
-Not applicable
-Min length
-Not applicable
-Max length
-Not applicable
-Step
-Valid if the file count or size aligns with the configured incremental step.
-Type
-Valid if every file's MIME type or extension matches the configured accept rule.
-Pattern
-Valid if every file.name matches the configured regex pattern.
+```ts
+const form = new TypedForm<{ username: string; age: number }>({
+  controlConstructors: reactControlConstructors, // provided by adapter package
+  fieldsConfig: {
+    username: {
+      elementToPayloadAdapter: (el) => (el as HTMLInputElement).value || undefined,
+      validationsConfig: {
+        constructors: { required: { validationParameter: true } },
+        valueToValidate: emptyInput,
+      },
+    },
+    age: {
+      elementToPayloadAdapter: (el) => {
+        const n = (el as HTMLInputElement).valueAsNumber;
+        return Number.isNaN(n) ? NaN : n;
+      },
+    },
+  },
+});
+```
 
+| Property / Method | Description |
+|---|---|
+| `isValid` | `true` when no field is invalid (unmounted fields do not block it) |
+| `isTouched` | `true` once at least one field has been blurred or clicked |
+| `hasChanged` | `true` when at least one field's value differs from its default |
+| `fields` | State of each field, keyed by `Payload` key |
+| `payload` | Complete `Payload`; `undefined` while the form is not valid |
+| `partialPayload` | All field values; invalid fields present as `undefined` |
+| `updateField(field, element)` | Updates only the matching control from the element |
+| `focus(field)` | Marks field as focused |
+| `blur(field)` | Marks field as touched and not focused |
+| `click(field)` | Marks field as touched |
+| `patchValue(values)` | New default values; updates current values of unchanged fields |
+| `setValue(values)` | New current values; does not change defaults |
+| `reset()` | Every field returns to its default value, untouched |
 
-class BooleanValidations
+---
 
-Applicable elements: <input type="checkbox"> (standalone boolean toggle)
-Control input properties used: checked
+### Element Adapters
 
+The library provides abstract factory base classes for each element kind. A framework integration subclasses the appropriate factory and maps the framework's element to `ChildrenFormElementI`. The core never imports framework APIs.
 
-Validation
-Rule for isValid
-Required
-Valid if checked === true.
-Min
-Not applicable
-Max
-Not applicable
-Min length
-Not applicable
-Max length
-Not applicable
-Step
-Not applicable
-Type
-Valid if typeof checked === "boolean".
-Pattern
-Not applicable
+| Factory | Use for |
+|---|---|
+| `InputElementAdapterFactory<E>` | `<input>` of any type |
+| `SelectElementAdapterFactory<E>` | `<select>` (single and multiple) |
+| `TextareaElementAdapterFactory<E>` | `<textarea>` |
 
+---
 
+## Validation Sets
 
-class TextValidations
+Different element kinds share a validation set when all their rules expect the same input type and work correctly regardless of element-specific attributes.
 
-Applicable elements: <textarea>, <input type="text">, <input type="search">, <input type="hidden">
-Control input properties used: valueAsText
+| Validation Set | Element | Type / Notes |
+|---|---|---|
+| `TextValidations` | `<textarea>`, `<input>` | `text`, `search`, `hidden`, `password` |
+| `SpecificPatternValidations` | `<input>` | `email`, `tel`, `url` — extends `TextValidations` |
+| `NumberValidations` | `<input>` | `number`, `range` |
+| `TimeValidations` | `<input>` | `date`, `datetime-local`, `time`, `month`, `week` |
+| `BooleanValidations` | `<input>` | `checkbox` (standalone boolean toggle) |
+| `FileValidations` | `<input>` | `file` |
+| `ColorValidations` | `<input>` | `color` |
+| `SingleOptionValidations` | `<select>` (single), `<input>` | `radio` |
+| `MultipleOptionValidations` | `<select multiple>`, `<input>` | `checkbox` (grouped) |
 
+---
 
-Validation
-Rule for isValid
-Required
-Valid if valueAsText.length > 0.
-Min
-Not applicable
-Max
-Not applicable
-Min length
-Valid if valueAsText.length >= minLength.
-Max length
-Valid if valueAsText.length <= maxLength.
-Step
-Not applicable
-Type
-Valid if typeof valueAsText === "string".
-Pattern
-Valid if valueAsText matches the configured regex pattern.
+## Validation Rules by Set
 
+Each cell states the rule for `isValid`. **— n/a** means the rule does not logically apply and is treated as `NotApplicable`.
 
+### `TextValidations` — `valueAsText`
 
-class SpecificPatternValidations extends TextValidations
+| Rule | Valid when… |
+|---|---|
+| `required` | `valueAsText.length > 0` |
+| `min` / `max` | — n/a |
+| `minLength` | `valueAsText.length >= minLength` |
+| `maxLength` | `valueAsText.length <= maxLength` |
+| `step` | — n/a |
+| `type` | `typeof valueAsText === "string"` |
+| `pattern` | `valueAsText` matches the configured regex |
 
-Applicable elements: <input type="email">, <input type="password">, <input type="tel">, <input type="url">
-Control input properties used: valueAsText
+### `SpecificPatternValidations` — `valueAsText` (email, tel, url)
 
+| Rule | Valid when… |
+|---|---|
+| `required`, `minLength`, `maxLength` | _inherited from `TextValidations`_ |
+| `type` | `valueAsText` matches the built-in format for the subtype (RFC 5322 for email, E.164 for tel, valid URL for url) |
+| `pattern` | — n/a |
 
-Type
-Valid if valueAsText matches the built-in format rule for that specific input subtype (e.g., email or URL syntax).
-Pattern
-Not applicable (handled by the specialized subtype Type rule, or evaluates an additional custom regex if configured).
+### `NumberValidations` — `valueAsText`, `valueAsNumber`
 
+| Rule | Valid when… |
+|---|---|
+| `required` | `valueAsText.trim().length > 0` and `!Number.isNaN(valueAsNumber)` |
+| `min` | `!Number.isNaN(valueAsNumber)` and `valueAsNumber >= min` |
+| `max` | `!Number.isNaN(valueAsNumber)` and `valueAsNumber <= max` |
+| `minLength` / `maxLength` | — n/a |
+| `step` | `(valueAsNumber - base) % step === 0` |
+| `type` | `valueAsText === ""` or `Number.isFinite(valueAsNumber)` |
+| `pattern` | `valueAsText` matches the configured regex |
 
+### `TimeValidations` — `valueAsText`, `valueAsDate`
 
-class SingleOptionValidations
+| Rule | Valid when… |
+|---|---|
+| `required` | `valueAsText !== ""` and `valueAsDate instanceof Date && !Number.isNaN(valueAsDate.getTime())` |
+| `min` | `valueAsDate !== null` and `valueAsDate.getTime() >= minDate.getTime()` |
+| `max` | `valueAsDate !== null` and `valueAsDate.getTime() <= maxDate.getTime()` |
+| `minLength` / `maxLength` | — n/a |
+| `step` | Elapsed time from reference `Date` aligns with the configured step interval |
+| `type` | `valueAsText === ""` or `(valueAsDate instanceof Date && !Number.isNaN(valueAsDate.getTime()))` |
+| `pattern` | — n/a |
 
-Applicable elements: <select> (single), <input type="radio">
-Control input properties used: valueAsText
+### `BooleanValidations` — `checked`
 
+| Rule | Valid when… |
+|---|---|
+| `required` | `checked === true` |
+| `min` / `max` / `minLength` / `maxLength` / `step` | — n/a |
+| `type` | `typeof checked === "boolean"` |
+| `pattern` | — n/a |
 
+### `FileValidations` — `files`
 
-Validation
-Rule for isValid
-Required
-Valid if valueAsText !== "".
-Min
-Not applicable
-Max
-Not applicable
-Min length
-Not applicable
-Max length
-Not applicable
-Step
-Not applicable
-Type
-Valid if valueAsText belongs to the allowed set of options.
-Pattern
-Not applicable
+| Rule | Valid when… |
+|---|---|
+| `required` | `files.length > 0` and each `File` has a non-empty `name` |
+| `min` / `max` / `minLength` / `maxLength` / `step` | — n/a |
+| `type` | Every file's MIME type or extension matches the configured `accept` rule |
+| `pattern` | Every `file.name` matches the configured regex |
 
+### `ColorValidations` — `valueAsText`
 
+| Rule | Valid when… |
+|---|---|
+| `required` | `valueAsText.length > 0` |
+| `min` / `max` / `minLength` / `maxLength` / `step` | — n/a |
+| `type` | `valueAsText` matches a valid CSS hex color (`#rrggbb`) |
+| `pattern` | `valueAsText` matches the configured regex |
 
-class MultipleOptionValidations
+### `SingleOptionValidations` — `valueAsArray`
 
-Applicable elements: <select multiple>, <input type="checkbox"> (grouped)
-Control input properties used: valueAsArray
+| Rule | Valid when… |
+|---|---|
+| `required` | `valueAsArray.selected.length > 0` |
+| `min` / `max` / `minLength` / `maxLength` / `step` | — n/a |
+| `type` | `valueAsArray.selected.every(v => valueAsArray.available.includes(v))` |
+| `pattern` | — n/a |
 
+### `MultipleOptionValidations` — `valueAsArray`
 
-Validation
-Rule for isValid
-Required
-Valid if valueAsArray.length > 0.
-Min
-Not applicable
-Max
-Not applicable
-Min length
-Valid if valueAsArray.length >= minLength.
-Max length
-Valid if valueAsArray.length <= maxLength.
-Step
-Not applicable
-Type
-Valid if every selected value in valueAsArray belongs to the allowed set of options.
-Pattern
-Not applicable
+`minLength` and `maxLength` apply to the count of selected items.
 
+| Rule | Valid when… |
+|---|---|
+| `required` | `valueAsArray.selected.length > 0` |
+| `min` / `max` | — n/a |
+| `minLength` | `valueAsArray.selected.length >= minLength` |
+| `maxLength` | `valueAsArray.selected.length <= maxLength` |
+| `step` | — n/a |
+| `type` | `valueAsArray.selected.every(v => valueAsArray.available.includes(v))` |
+| `pattern` | — n/a |
 
+---
 
-class TimeValidations
+## Extending the Library
 
-Applicable elements: <input type="date">, <input type="datetime-local">, <input type="time">, <input type="month">, <input type="week">
-Control input properties used: valueAsText, valueAsDate
+### Writing a framework adapter
 
+Subclass the appropriate adapter factory and implement the abstract properties by reading from the framework element:
 
+```ts
+import { TextareaElementAdapterFactory } from "@developing-out-of-curiosity-ts/object-form-model";
 
-Validation
-Rule for isValid
-Required
-Valid if valueAsText !== "" and valueAsDate instanceof Date && !Number.isNaN(valueAsDate.getTime()).
-Min
-Valid if valueAsDate !== null and valueAsDate.getTime() >= minDate.getTime().
-Max
-Valid if valueAsDate !== null and valueAsDate.getTime() <= maxDate.getTime().
-Min length
-Not applicable
-Max length
-Not applicable
-Step
-Valid if the elapsed time from the reference Date aligns with the configured step interval.
-Type
-Valid if valueAsText === "" or (valueAsDate instanceof Date && !Number.isNaN(valueAsDate.getTime())).
-Pattern
-Not applicable
+class VueTextareaAdapter extends TextareaElementAdapterFactory<HTMLTextAreaElement> {
+  get name()      { return this.element?.name; }
+  get value()     { return this.element?.value; }
+  get disabled()  { return this.element?.disabled; }
+  get required()  { return this.element?.required; }
+  get minLength() { return this.element?.minLength; }
+  get maxLength() { return this.element?.maxLength; }
+  focus = (opts?: FocusOptions) => this.element?.focus(opts);
+  blur  = () => this.element?.blur();
+}
+```
 
+### Writing a custom `ValidationStrategy`
 
+```ts
+import { ValidationStrategy } from "@developing-out-of-curiosity-ts/object-form-model";
 
+class DigitsOnlyStrategy extends ValidationStrategy<boolean> {
+  readonly errorType = "patternMismatch" as const;
+  isValid({ valueAsText }: ValidatorInput): boolean {
+    return /^\d+$/.test(valueAsText);
+  }
+}
+```
 
+### Writing a custom `ValidationsTemplate`
+
+```ts
+import { ValidationsTemplate } from "@developing-out-of-curiosity-ts/object-form-model";
+import { TextRequired, TextMinLength } from "@developing-out-of-curiosity-ts/object-form-model";
+
+class PhoneValidations extends ValidationsTemplate {
+  protected readonly strategies = {
+    required:  TextRequired,
+    minLength: TextMinLength,
+    // pattern handled by DigitsOnlyStrategy registered separately
+  };
+}
+```
+
+---
+
+## Project Structure
+
+```
+src/
+  validation/          # Pure validation logic — no DOM coupling
+    types.ts           # ValidationResultEnum, HTMLValidationAttributes, ErrorState, ValidationsState
+    ValidatorInput.ts  # ValidatorInput interface
+    ValidationStrategy.ts
+    ValidationsTemplate.ts
+    sets/              # One file per element kind
+  element/             # Framework-agnostic element contracts
+    types.ts           # ElementKind
+    interfaces.ts      # ChildrenFormElementI hierarchy
+    adapters.ts        # Abstract factory base classes
+  control/             # Single-field immutable state
+    types.ts           # FormControlConfig, formControlI
+    FormControl.ts
+  form/                # Form aggregate
+    types.ts           # TypedFormConfig, TypedFormI, ControlConstructors
+    TypedForm.ts
+```
+
+---
+
+## License
+
+MIT
