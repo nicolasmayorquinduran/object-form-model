@@ -1,10 +1,13 @@
 import type { ElementKind } from "../element/types";
-import type { FormControlConfig, formControlI } from "../control/types";
+import type { FormControlConfig, FormControlState, formControlI } from "../control/types";
 import type { FormControl } from "../control/FormControl";
+import type { ChildrenFormElementI } from "../element/interfaces";
 
 export type ControlConstructor = new (
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   config: FormControlConfig<any, any, any>,
+  elementAdapter?: ChildrenFormElementI,
+  state?: FormControlState,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ) => FormControl<any, any, any>;
 

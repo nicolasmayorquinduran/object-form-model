@@ -1,5 +1,6 @@
 import type { ValidationsTemplateConfig } from "../validation/ValidationsTemplate";
 import type { ValidationsState } from "../validation/types";
+import type { ValidatorInput } from "../validation/ValidatorInput";
 import type { ChildrenFormElementI } from "../element/interfaces";
 
 export interface FormControlConfig<Payload, K extends keyof Payload, Element> {
@@ -15,18 +16,26 @@ export interface FormControlConfig<Payload, K extends keyof Payload, Element> {
   validationsConfig?: ValidationsTemplateConfig;
 }
 
+/** Immutable snapshot a control derives all of its state from. Never references a live element. */
+export interface FormControlState {
+  readonly input: ValidatorInput;
+  readonly isTouched: boolean;
+  readonly isFocused: boolean;
+}
+
 export interface formControlI<Payload, K extends keyof Payload, Element> {
   readonly defaultValue: Payload[K] | undefined;
   readonly payloadValue: Payload[K] | undefined;
+  /** Snapshot of the element taken at the last update; what validation runs against. */
+  readonly input: ValidatorInput;
   readonly validationState: ValidationsState;
   readonly isTouched: boolean;
   readonly isFocused: boolean;
   readonly hasChanged: boolean;
-  readonly elementAdapter: ChildrenFormElementI;
+  /** Handle to the bound element for imperative actions (focus, blur). Undefined until an element is bound. */
+  readonly elementAdapter: ChildrenFormElementI | undefined;
 
-  /** Creates a fresh instance of this control subclass with the same config. */
-  createInstance(): formControlI<Payload, K, Element>;
-  /** Updates the control from the current DOM element state; returns a new control. */
+  /** Snapshots the element through its adapter; returns a new control, or this one if nothing changed. */
   updateControl(element: Element): formControlI<Payload, K, Element>;
   focus(): formControlI<Payload, K, Element>;
   blur(): formControlI<Payload, K, Element>;

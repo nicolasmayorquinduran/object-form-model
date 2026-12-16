@@ -1,3 +1,5 @@
+import type { ValidatorInput } from "../validation/ValidatorInput";
+
 export interface FocusOptions {
   preventScroll?: boolean;
 }
@@ -16,6 +18,8 @@ export interface ChildrenFormElementI {
   readonly pattern?: string;
   focus?(options?: FocusOptions): void;
   blur?(): void;
+  /** Reads the element once and returns a frozen snapshot. Controls derive all state from it, never from the live element. */
+  toValidatorInput(): ValidatorInput;
 }
 
 /** Additional properties exposed only by an <input> element. */

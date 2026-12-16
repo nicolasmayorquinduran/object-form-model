@@ -1,4 +1,5 @@
 import type { FocusOptions, InputAdapterI, SelectAdapterI, TextareaAdapterI } from "./interfaces";
+import type { ValidatorInput } from "../validation/ValidatorInput";
 
 /** Abstract factory for <input> element adapters. Framework adapters subclass this. */
 export abstract class InputElementAdapterFactory<Element> implements InputAdapterI {
@@ -21,6 +22,10 @@ export abstract class InputElementAdapterFactory<Element> implements InputAdapte
   abstract readonly pattern?: string;
   abstract focus?(options?: FocusOptions): void;
   abstract blur?(): void;
+
+  toValidatorInput(): ValidatorInput {
+    throw new Error("Not implemented");
+  }
 }
 
 /** Abstract factory for <select> element adapters. Framework adapters subclass this. */
@@ -42,6 +47,10 @@ export abstract class SelectElementAdapterFactory<Element> implements SelectAdap
   abstract readonly pattern?: string;
   abstract focus?(options?: FocusOptions): void;
   abstract blur?(): void;
+
+  toValidatorInput(): ValidatorInput {
+    throw new Error("Not implemented");
+  }
 }
 
 /** Abstract factory for <textarea> element adapters. Framework adapters subclass this. */
@@ -56,4 +65,8 @@ export abstract class TextareaElementAdapterFactory<Element> implements Textarea
   abstract readonly maxLength?: number;
   abstract focus?(options?: FocusOptions): void;
   abstract blur?(): void;
+
+  toValidatorInput(): ValidatorInput {
+    throw new Error("Not implemented");
+  }
 }

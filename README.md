@@ -30,11 +30,11 @@ npm install @developing-out-of-curiosity-ts/object-form-model
 Three layers compose the full pipeline:
 
 ```
-DOM Element → FormControl (buildValidatorInput) → ValidationsTemplate → TypedForm (.payload)
+DOM Element → ElementAdapter (toValidatorInput) → FormControl (snapshot) → ValidationsTemplate.validate → TypedForm (.payload)
 ```
 
-1. **Input extraction (`FormControl`)** — receives a DOM element via a framework adapter and builds a unified `ValidatorInput` object, normalizing all element properties into a single contract.
-2. **Validation (`ValidationsTemplate`)** — evaluates `ValidatorInput` with full type safety, destructuring only the fields it needs, without branching on element kinds.
+1. **Input extraction (element adapter + `FormControl`)** — the framework adapter reads the DOM element once via `toValidatorInput()`, producing a frozen `ValidatorInput` snapshot. The control derives all of its state from that snapshot and keeps the adapter only as a handle for imperative actions such as `focus()`.
+2. **Validation (`ValidationsTemplate`)** — holds only static rule configuration; `validate(input)` evaluates a `ValidatorInput` with full type safety, without branching on element kinds.
 3. **Payload construction (`TypedForm`)** — aggregates every field's `payloadValue` into a fully typed `Payload` DTO when the form is valid, or into `partialPayload` (with `undefined` for invalid fields) at any time.
 
 ### State update flow
@@ -99,35 +99,38 @@ abstract class ValidationStrategy<ValidationParameter> {
 
 ### `ValidationsTemplate`
 
-A set of `ValidationStrategy` constructors for one kind of form element. It owns the mapping from `HTMLValidationAttributes` keys to strategy classes and exposes `isValid` as a `ValidationResultEnum`.
+A set of `ValidationStrategy` constructors for one kind of form element. It owns the mapping from `HTMLValidationAttributes` keys to strategy classes. Its configuration holds only the rules, never a value: the value is passed to `validate(input)`, which returns a `ValidationsState`.
 
 ```ts
 const validations = new TextValidations({
-  constructors: {
+  rules: {
     required:  { validationParameter: true,  errorMessage: "This field is required." },
     minLength: { validationParameter: 5,     errorMessage: "At least 5 characters." },
   },
-  valueToValidate: { valueAsText: "hi", ... },
 });
 
-validations.isValid; // ValidationResultEnum.Invalid — too short
+validations.validate({ valueAsText: "hi", ... }).isValid; // ValidationResultEnum.Invalid — too short
 ```
 
 ---
 
 ### `FormControl`
 
-Immutable state of one field, generic on `Payload`, the key `K`, and the element type `Element`. Each operation returns a **new** control when something changes and the **same** control when nothing does.
+Immutable state of one field, generic on `Payload`, the key `K`, and the element type `Element`. Each operation returns a **new** control when something changes and the **same** control when nothing does, so frameworks can detect changes by reference.
+
+All state is derived from a frozen snapshot (`input`). The control also holds an `elementAdapter`, but only as a handle for imperative actions (`focus`, `blur`); it is never read to compute state, so an old copy of a control never changes when the live element does.
 
 | Property / Method | Description |
 |---|---|
+| `input` | `ValidatorInput` snapshot taken at the last update; what validation runs against |
+| `elementAdapter` | Handle to the bound element for imperative actions; `undefined` until bound |
 | `payloadValue` | Current value; `undefined` while the field is not valid |
 | `defaultValue` | The field's default value |
 | `validationState` | Result of running all configured rules |
 | `isTouched` | `true` after `blur()` or `click()` |
 | `isFocused` | `true` after `focus()`, `false` after `blur()` |
 | `hasChanged` | `true` when current value differs from default |
-| `updateControl(element)` | Reads the element and returns a new control |
+| `updateControl(element)` | Snapshots the element through its adapter and returns a new control |
 | `patchValue(value)` | New default; also updates current value if unchanged |
 | `setValue(value)` | New current value only; never changes the default |
 | `reset()` | Restores default value, clears touched state |
@@ -145,8 +148,7 @@ const form = new TypedForm<{ username: string; age: number }>({
     username: {
       elementToPayloadAdapter: (el) => (el as HTMLInputElement).value || undefined,
       validationsConfig: {
-        constructors: { required: { validationParameter: true } },
-        valueToValidate: emptyInput,
+        rules: { required: { validationParameter: true } },
       },
     },
     age: {
@@ -325,6 +327,7 @@ class VueTextareaAdapter extends TextareaElementAdapterFactory<HTMLTextAreaEleme
   get maxLength() { return this.element?.maxLength; }
   focus = (opts?: FocusOptions) => this.element?.focus(opts);
   blur  = () => this.element?.blur();
+  // toValidatorInput() is inherited: it builds the snapshot from the getters above.
 }
 ```
 
