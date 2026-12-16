@@ -1,37 +1,48 @@
-import type { HTMLValidationAttributes, ValidationType, ValidationStrategyConfig } from "./types";
+import type { MessageRule, RuleConfig, ValidationType } from "./types";
 import type { ValidatorInput } from "./ValidatorInput";
 
-export interface ValidationStrategyI<ValidationParameter> {
-  readonly errorType: ValidationType;
-  getValidationParameter(): ValidationParameter;
-  getErrorMessage(): string | undefined;
-  isValid(input: ValidatorInput): boolean;
-}
-
-export abstract class ValidationStrategy<ValidationParameter>
-  implements ValidationStrategyI<ValidationParameter>
-{
+/** A configured rule such as `minLength`. Runs only when it is configured. */
+export abstract class ValidationStrategy<Parameter> {
   abstract readonly errorType: ValidationType;
 
-  constructor(protected readonly config: ValidationStrategyConfig<ValidationParameter>) {}
+  constructor(protected readonly config: RuleConfig<Parameter>) {}
 
-  getValidationParameter(): ValidationParameter {
+  get parameter(): Parameter {
     throw new Error("Not implemented");
   }
 
-  getErrorMessage(): string | undefined {
+  get message(): string | undefined {
     throw new Error("Not implemented");
   }
 
   abstract isValid(input: ValidatorInput): boolean;
 }
 
-export type ValidationStrategyConstructor<ValidationParameter> = new (
-  config: ValidationStrategyConfig<ValidationParameter>,
-) => ValidationStrategy<ValidationParameter>;
+/** A check implied by the element kind (the `type` rule). Always runs; only its message is configurable. */
+export abstract class BuiltInValidationStrategy {
+  abstract readonly errorType: ValidationType;
 
-export type ValidationStrategyConstructors = {
-  [K in keyof HTMLValidationAttributes]?: ValidationStrategyConstructor<
-    HTMLValidationAttributes[K]
-  >;
+  constructor(protected readonly config: MessageRule = {}) {}
+
+  get message(): string | undefined {
+    throw new Error("Not implemented");
+  }
+
+  abstract isValid(input: ValidatorInput): boolean;
+}
+
+export type ValidationStrategyConstructor<Parameter> = new (
+  config: RuleConfig<Parameter>,
+) => ValidationStrategy<Parameter>;
+
+export type BuiltInStrategyConstructor = new (config?: MessageRule) => BuiltInValidationStrategy;
+
+/**
+ * The strategy for every rule key of a set. A key configured with a `RuleConfig<P>` needs a
+ * strategy that takes `P`; a key configured with a `MessageRule` needs a built-in strategy.
+ */
+export type StrategiesFor<Rules> = {
+  readonly [K in keyof Rules]-?: NonNullable<Rules[K]> extends RuleConfig<infer Parameter>
+    ? ValidationStrategyConstructor<Parameter>
+    : BuiltInStrategyConstructor;
 };

@@ -1,21 +1,32 @@
-import type { HTMLValidationAttributes, ValidationStrategyConfig, ValidationsState } from "./types";
+import type { RulesState, ValidationContext } from "./types";
 import type { ValidatorInput } from "./ValidatorInput";
-import type { ValidationStrategyConstructors } from "./ValidationStrategy";
+import type { StrategiesFor } from "./ValidationStrategy";
 
-/** Static rule configuration. Holds no value: the value is passed to `validate` on each evaluation. */
-export interface ValidationsTemplateConfig {
-  rules: {
-    [K in keyof HTMLValidationAttributes]?: ValidationStrategyConfig<HTMLValidationAttributes[K]>;
-  };
-}
+/**
+ * The rules of one value family. Holds only static rule configuration; the value is passed to
+ * `validate` on each evaluation.
+ *
+ * Algorithm (browser semantics):
+ * 1. `disabled` → every rule `NotApplicable`; overall `NotApplicable`.
+ * 2. `required` is always evaluated.
+ * 3. When `isEmpty(input)`, every other rule (built-in checks included) is `NotApplicable`.
+ * 4. Otherwise each configured rule, and every built-in check, is `Valid` or `Invalid`.
+ * 5. Overall result: `Invalid > Valid > NotApplicable > Undefined`.
+ *
+ * `errorsState` contains only configured rules and built-in checks.
+ */
+export abstract class ValidationsTemplate<Rules> {
+  constructor(protected readonly rules: Rules) {}
 
-export abstract class ValidationsTemplate {
-  constructor(protected readonly config: ValidationsTemplateConfig = { rules: {} }) {}
+  protected abstract readonly strategies: StrategiesFor<Rules>;
 
-  protected abstract readonly strategies: ValidationStrategyConstructors;
+  /** Whether the value is empty, as defined for this set's value family. */
+  protected abstract isEmpty(input: ValidatorInput): boolean;
 
-  /** Evaluates every configured rule against `input`. Pure: same input, same result. */
-  validate(_input: ValidatorInput): ValidationsState {
+  /** Pure: same input and context, same result. */
+  validate(_input: ValidatorInput, _context: ValidationContext): RulesState<keyof Rules & string> {
     throw new Error("Not implemented");
   }
 }
+
+export type ValidationsConstructor<Rules> = new (rules: Rules) => ValidationsTemplate<Rules>;

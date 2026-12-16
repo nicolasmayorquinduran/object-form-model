@@ -2,7 +2,8 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    environment: "jsdom",
+    // The library never touches the DOM: tests build ValidatorInputs and adapters directly.
+    environment: "node",
     globals: true,
     coverage: {
       provider: "v8",

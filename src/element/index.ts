@@ -1,3 +1,3 @@
 export * from "./types";
-export * from "./interfaces";
-export * from "./adapters";
+export * from "./snapshots";
+export * from "./adapter";

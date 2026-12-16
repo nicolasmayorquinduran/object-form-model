@@ -1,55 +1,45 @@
-import { ValidationStrategy } from "../ValidationStrategy";
+import { BuiltInValidationStrategy, type StrategiesFor } from "../ValidationStrategy";
 import { ValidationsTemplate } from "../ValidationsTemplate";
-import { TextRequired, TextMinLength, TextMaxLength } from "./TextValidations";
+import type { MessageRule } from "../types";
 import type { ValidatorInput } from "../ValidatorInput";
+import { textStrategies, type TextRules } from "./TextValidations";
 
-/** Type strategy overridden per subtype — email, tel, url. Pattern is n/a for all. */
-export class EmailType extends ValidationStrategy<boolean> {
+/** Text rules plus a built-in `type` check. Used by email and url. */
+export interface SpecificPatternRules extends TextRules {
+  readonly type?: MessageRule;
+}
+
+/** The browser's "valid email address" check (WHATWG HTML), not RFC 5322. */
+export class EmailType extends BuiltInValidationStrategy {
   readonly errorType = "typeMismatch" as const;
   isValid(_input: ValidatorInput): boolean {
     throw new Error("Not implemented");
   }
 }
 
-export class TelType extends ValidationStrategy<boolean> {
+/** The value parses as an absolute URL. */
+export class UrlType extends BuiltInValidationStrategy {
   readonly errorType = "typeMismatch" as const;
   isValid(_input: ValidatorInput): boolean {
     throw new Error("Not implemented");
   }
 }
 
-export class UrlType extends ValidationStrategy<boolean> {
-  readonly errorType = "typeMismatch" as const;
-  isValid(_input: ValidatorInput): boolean {
+/**
+ * Text validations plus a built-in `type` check. Reuses `textStrategies` instead of extending
+ * TextValidations, because a subclass cannot widen the typed rule keys of its parent.
+ */
+export abstract class SpecificPatternValidations extends ValidationsTemplate<SpecificPatternRules> {
+  /** Empty when `valueAsText === ""`. */
+  protected isEmpty(_input: ValidatorInput): boolean {
     throw new Error("Not implemented");
   }
 }
-
-/** Extends TextValidations behaviour: inherits required/minLength/maxLength, overrides type, omits pattern. */
-export abstract class SpecificPatternValidations extends ValidationsTemplate {}
 
 export class EmailValidations extends SpecificPatternValidations {
-  protected readonly strategies = {
-    required:  TextRequired,
-    minLength: TextMinLength,
-    maxLength: TextMaxLength,
-    // type strategy deliberately omitted here — will be in the TypedForm registry
-    // pattern is n/a for specific-pattern subtypes
-  };
-}
-
-export class TelValidations extends SpecificPatternValidations {
-  protected readonly strategies = {
-    required:  TextRequired,
-    minLength: TextMinLength,
-    maxLength: TextMaxLength,
-  };
+  protected readonly strategies: StrategiesFor<SpecificPatternRules> = { ...textStrategies, type: EmailType };
 }
 
 export class UrlValidations extends SpecificPatternValidations {
-  protected readonly strategies = {
-    required:  TextRequired,
-    minLength: TextMinLength,
-    maxLength: TextMaxLength,
-  };
+  protected readonly strategies: StrategiesFor<SpecificPatternRules> = { ...textStrategies, type: UrlType };
 }

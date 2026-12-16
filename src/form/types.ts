@@ -1,54 +1,81 @@
-import type { ElementKind } from "../element/types";
-import type { FormControlConfig, FormControlState, formControlI } from "../control/types";
+import type { ElementKind, TagFor } from "../element/types";
+import type { ElementsByTag, FrameworkAdapters } from "../element/adapter";
 import type { FormControl } from "../control/FormControl";
-import type { ChildrenFormElementI } from "../element/interfaces";
+import type { ValidationResultEnum } from "../validation/types";
+import type { ValidatorInput } from "../validation/ValidatorInput";
+import type { ControlValueFor, RulesFor } from "../kind/types";
 
-export type ControlConstructor = new (
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  config: FormControlConfig<any, any, any>,
-  elementAdapter?: ChildrenFormElementI,
-  state?: FormControlState,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-) => FormControl<any, any, any>;
+/** Payload values of the other fields that a custom validator declared in `dependsOn`. */
+export type DependencyValues<Payload, K extends keyof Payload> = {
+  readonly [D in Exclude<keyof Payload, K>]?: Payload[D] | undefined;
+};
 
-/** Maps each ElementKind to the FormControl subclass that handles it. Provided by framework adapters. */
-export type ControlConstructors = Partial<Record<ElementKind, ControlConstructor>>;
-
-export interface TypedFormConfig<Payload> {
-  /** Registry of FormControl subclasses keyed by element kind. */
-  controlConstructors: ControlConstructors;
-  /** Per-field configuration, keyed by Payload property. */
-  fieldsConfig: {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    [K in keyof Payload]: FormControlConfig<Payload, K, any>;
-  };
+/**
+ * A custom (and optionally cross-field) validator. It runs even when the field is empty, which is
+ * what makes conditional rules possible, and it is `NotApplicable` when the field is disabled.
+ * Each dependency receives that field's payload value even when that field is invalid; it is
+ * `undefined` only when that field is disabled.
+ */
+export interface CustomValidator<Payload, K extends keyof Payload> {
+  /** Key of its entry in the control's `customErrors`. */
+  readonly name: string;
+  readonly dependsOn?: readonly Exclude<keyof Payload, K>[];
+  validate(input: ValidatorInput, dependencies: DependencyValues<Payload, K>): ValidationResultEnum;
+  readonly message?: string;
 }
 
-export interface TypedFormI<Payload> {
-  readonly isValid: boolean;
-  readonly isTouched: boolean;
-  readonly hasChanged: boolean;
-  readonly fields: { [K in keyof Payload]: formControlI<Payload, K, unknown> };
-  readonly payload: Payload | undefined;
-  readonly partialPayload: PartialPayload<Payload>;
+/** `canDisable: true` compiles only when the payload type of the field accepts `undefined`. */
+export type CanDisable<Payload, K extends keyof Payload> = undefined extends Payload[K] ? boolean : false;
 
-  updateField(field: keyof Payload, element: unknown): TypedFormI<Payload>;
-  focus(field: keyof Payload): TypedFormI<Payload>;
-  blur(field: keyof Payload): TypedFormI<Payload>;
-  click(field: keyof Payload): TypedFormI<Payload>;
-  patchValue(values: PatchValues<Payload>): TypedFormI<Payload>;
-  setValue(values: SetValues<Payload>): TypedFormI<Payload>;
-  reset(): TypedFormI<Payload>;
+export interface FieldConfig<Payload, K extends keyof Payload, Kind extends ElementKind> {
+  readonly kind: Kind;
+  /** Turns the normalized input into the type the payload declares for this field. */
+  toPayload(input: ValidatorInput): Payload[K];
+  /** Only the rules of this kind's validation set. */
+  readonly rules?: RulesFor<Kind>;
+  readonly validators?: readonly CustomValidator<Payload, K>[];
+  /**
+   * Declares that this field's element may be disabled. A disabled field is `NotApplicable`, does
+   * not block the form, and is `undefined` in the payload. If an element arrives disabled without
+   * this flag, `updateField` throws.
+   */
+  readonly canDisable?: CanDisable<Payload, K>;
 }
+
+/** Union of `FieldConfig` over every kind, discriminated by `kind`. */
+export type FieldConfigFor<Payload, K extends keyof Payload> = {
+  [Kind in ElementKind]: FieldConfig<Payload, K, Kind>;
+}[ElementKind];
+
+export type FieldsConfig<Payload> = {
+  readonly [K in keyof Payload]-?: FieldConfigFor<Payload, K>;
+};
+
+export type KindOf<Field> = Field extends { readonly kind: infer Kind extends ElementKind } ? Kind : never;
+
+export interface TypedFormConfig<Payload, Elements extends ElementsByTag, Fields extends FieldsConfig<Payload>> {
+  /** Supplied by the framework package. */
+  readonly adapters: FrameworkAdapters<Elements>;
+  readonly fields: Fields;
+}
+
+export type ControlsOf<Payload, Fields extends FieldsConfig<Payload>> = {
+  readonly [K in keyof Payload]: FormControl<KindOf<Fields[K]>>;
+};
+
+/** Values for `setValue`/`patchValue`, typed by each field's kind. */
+export type FieldValues<Payload, Fields extends FieldsConfig<Payload>> = {
+  readonly [K in keyof Payload]?: ControlValueFor<KindOf<Fields[K]>>;
+};
+
+/** The framework element `updateField` accepts for a field, decided by its kind's tag. */
+export type ElementFor<
+  Payload,
+  Elements extends ElementsByTag,
+  Fields extends FieldsConfig<Payload>,
+  K extends keyof Payload,
+> = Elements[TagFor<KindOf<Fields[K]>>];
 
 export type PartialPayload<Payload> = {
-  [K in keyof Payload]: Payload[K] | undefined;
-};
-
-export type PatchValues<Payload> = {
-  [K in keyof Payload]?: Payload[K] | undefined;
-};
-
-export type SetValues<Payload> = {
-  [K in keyof Payload]?: Payload[K] | undefined;
+  readonly [K in keyof Payload]: Payload[K] | undefined;
 };
