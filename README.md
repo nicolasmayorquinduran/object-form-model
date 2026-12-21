@@ -57,7 +57,7 @@ element ─▶ adapters[tag](element) ─▶ ElementAdapter { snapshot, handle }
 ### Conventions
 
 - **Immutability.** Every state change returns a new instance, or the same instance when nothing changed, so frameworks can detect changes by reference. A new form reuses every control that didn't change.
-- **State changes vs commands.** State changes (`markFocused`, `setValue`…) return a new instance. Commands (`focusField`, `focusFirstInvalid`) return `void` and act through the adapter's handle.
+- **State changes vs commands.** State changes (`markFocused`, `setValue`…) return a new instance. Commands (`focusField`, `focusFirstInvalid`) act through the adapter's handle, never change state, and return whether something was focused.
 - **No `any`.** Every field's rules, values and element type are checked by the compiler.
 
 ---
@@ -195,6 +195,8 @@ interface ValidationContext {
 }
 ```
 
+Each rule also receives every rule configured for the field, because some depend on another one: `step` counts from `min`, and `min` and `max` need each other to recognize an overnight range.
+
 ### Element adapters
 
 The core provides one concrete, immutable `ElementAdapter`: a frozen snapshot plus an optional `ElementHandle`. Framework packages don't subclass anything. They supply one reader per tag:
@@ -242,7 +244,7 @@ The immutable state of one field. It doesn't know about `Payload`.
 | `setValue(value)` / `patchValue(value)` / `reset()` | see [Values](#values) |
 | `markFocused()` / `markBlurred()` / `markTouched()` | interaction state changes (`markBlurred` also touches the field) |
 | `withDependencies(values)` | new payload values of the other fields, for the custom rules (called by the form) |
-| `focusElement(options?)` | command |
+| `focusElement(options?)` | command; returns `false` when there is no element to focus |
 
 ### `TypedForm`
 
@@ -257,7 +259,17 @@ The immutable state of one field. It doesn't know about `Payload`.
 | `removeElement(field, element?)` | the framework unmounted an element |
 | `markFocused(field)` / `markBlurred(field)` / `markTouched(field)` / `markAllTouched()` | interaction state changes |
 | `setValue(values)` / `patchValue(values)` / `reset()` | values per field, typed by kind |
-| `focusField(field)` / `focusFirstInvalid()` | commands, in the order of `fields` |
+| `focusField(field)` | command; returns `false` when the field has no element |
+| `focusFirstInvalid()` | command; returns `{ focused, skipped }` (see below) |
+
+`focusFirstInvalid()` goes through the invalid fields in the order of `fields` and focuses the first one that has an element. The invalid fields it had to skip because they aren't rendered are in `skipped`. When `focused` is `undefined` and `skipped` isn't empty, the user can't see what is wrong, so the app has to show those fields:
+
+```ts
+const { focused, skipped } = form.focusFirstInvalid();
+if (focused === undefined && skipped.length > 0) openSectionOf(skipped[0]);
+```
+
+A field counts as not rendered when the framework called `removeElement` or never gave it an element. The library can't tell when an element is mounted but hidden with CSS.
 
 Submitting is out of scope: the app or framework sends `getPayload()` however it wants.
 
@@ -281,7 +293,8 @@ Results combine with the precedence **`Invalid > Valid > NotApplicable > Undefin
 1. **Disabled** fields aren't validated (`NotApplicable`), don't block the form, and are `undefined` in the payload. A field can only be disabled if it declares `canDisable: true`, which compiles only when its payload type accepts `undefined`. Otherwise `updateField` throws.
 2. **`required` is always evaluated.**
 3. **Empty optional fields pass.** When a field is empty, every rule except `required` is `NotApplicable`, built-in checks included.
-4. **No field is ever excluded.** A field that isn't rendered is still validated against its stored value. For fields that are only sometimes required, use a custom rule.
+4. **Unreadable input reports only `type`.** With `badInput` (the user typed `1e` in a number field), `required` passes, `type` fails, and every other rule is `NotApplicable`.
+5. **No field is ever excluded.** A field that isn't rendered is still validated against its stored value. For fields that are only sometimes required, use a custom rule.
 
 A field is **empty** when:
 
@@ -341,7 +354,7 @@ Limits are written as strings in the input's own HTML format (`"2024-01-31"`, `"
 | Rule | Valid when… |
 |---|---|
 | `required` | not empty |
-| `min` / `max` | the value is within the bound. For `time`, `min > max` is an overnight range: valid when `value >= min` **or** `value <= max`. |
+| `min` / `max` | the value is within the bound. For `time`, `min > max` is an overnight range: valid when `value >= min` **or** `value <= max`. A value outside it fails both rules, as in the browser. |
 | `step` | aligned to the step from `min`. Checked only when configured. |
 | `type` (built in) | `!badInput` |
 

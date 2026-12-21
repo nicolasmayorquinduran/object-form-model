@@ -5,6 +5,7 @@ import type {
   ElementFor,
   FieldValues,
   FieldsConfig,
+  FocusInvalidResult,
   PartialPayload,
   TypedFormConfig,
 } from "./types";
@@ -14,7 +15,7 @@ import type {
  *
  * - **State changes** return a new form, or `this` when nothing changes. A new form reuses every
  *   control that did not change (structural sharing).
- * - **Commands** return `void` and act through the controls' adapters.
+ * - **Commands** act through the controls' adapters and never change state.
  *
  * No field is ever excluded: a required field is always validated, and an optional field is
  * validated once it has a value. Disabled is the only exception (see `FieldConfig.canDisable`).
@@ -100,12 +101,17 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Fields extends F
 
   // ---- Commands
 
-  focusField(_field: keyof Payload, _options?: FocusOptions): void {
+  /** Returns `false` when the field has no element to focus. */
+  focusField(_field: keyof Payload, _options?: FocusOptions): boolean {
     throw new Error("Not implemented");
   }
 
-  /** Focuses the first invalid field, in the order of `fields`. */
-  focusFirstInvalid(_options?: FocusOptions): void {
+  /**
+   * Focuses the first invalid field that has an element, in the order of `fields`. When only
+   * unrendered fields are invalid, nothing is focused: `focused` is `undefined` and `skipped` names
+   * them, so the app can show them.
+   */
+  focusFirstInvalid(_options?: FocusOptions): FocusInvalidResult<Payload> {
     throw new Error("Not implemented");
   }
 }

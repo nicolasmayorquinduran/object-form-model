@@ -2,9 +2,10 @@ import type { MessageRule, RuleConfig, ValidationContext, ValidationType } from 
 
 /**
  * A configured rule such as `minLength`. Runs only when it is configured. `Value` is what its
- * validation set validates: a `string` for text, a `boolean` for a checkbox, and so on.
+ * validation set validates: a `string` for text, a `boolean` for a checkbox, and so on. `Rules` is
+ * only given by strategies that depend on another rule of their set (`step` counts from `min`).
  */
-export abstract class ValidationStrategy<Parameter, Value> {
+export abstract class ValidationStrategy<Parameter, Value, Rules = unknown> {
   abstract readonly errorType: ValidationType;
 
   constructor(protected readonly config: RuleConfig<Parameter>) {}
@@ -17,7 +18,8 @@ export abstract class ValidationStrategy<Parameter, Value> {
     return this.config.message;
   }
 
-  abstract isValid(value: Value, context: ValidationContext): boolean;
+  /** `rules` holds every rule configured for the field. Most strategies ignore it. */
+  abstract isValid(value: Value, context: ValidationContext, rules: Rules): boolean;
 }
 
 /** A check implied by the element kind (the `type` rule). Always runs; only its message is configurable. */
@@ -33,9 +35,9 @@ export abstract class BuiltInValidationStrategy<Value> {
   abstract isValid(value: Value, context: ValidationContext): boolean;
 }
 
-export type ValidationStrategyConstructor<Parameter, Value> = new (
+export type ValidationStrategyConstructor<Parameter, Value, Rules = unknown> = new (
   config: RuleConfig<Parameter>,
-) => ValidationStrategy<Parameter, Value>;
+) => ValidationStrategy<Parameter, Value, Rules>;
 
 export type BuiltInStrategyConstructor<Value> = new (config?: MessageRule) => BuiltInValidationStrategy<Value>;
 
@@ -46,6 +48,6 @@ export type BuiltInStrategyConstructor<Value> = new (config?: MessageRule) => Bu
  */
 export type StrategiesFor<Rules, Value> = {
   readonly [K in keyof Rules]-?: NonNullable<Rules[K]> extends RuleConfig<infer Parameter>
-    ? ValidationStrategyConstructor<Parameter, Value>
+    ? ValidationStrategyConstructor<Parameter, Value, Rules>
     : BuiltInStrategyConstructor<Value>;
 };

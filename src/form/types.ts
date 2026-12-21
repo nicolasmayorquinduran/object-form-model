@@ -79,6 +79,14 @@ export type ElementFor<
   K extends keyof Payload,
 > = Elements[TagFor<KindOf<Fields[K]>>];
 
+/** What `focusFirstInvalid` did, so the app can handle invalid fields that are not rendered. */
+export interface FocusInvalidResult<Payload> {
+  /** The field that received focus. `undefined` when no invalid field has an element. */
+  readonly focused: keyof Payload | undefined;
+  /** Invalid fields that came before `focused` (or all of them) but have no element to focus. */
+  readonly skipped: readonly (keyof Payload)[];
+}
+
 export type PartialPayload<Payload> = {
   readonly [K in keyof Payload]: Payload[K] | undefined;
 };

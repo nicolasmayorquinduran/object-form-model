@@ -1,6 +1,6 @@
 import { BuiltInValidationStrategy, ValidationStrategy, type StrategiesFor } from "../ValidationStrategy";
 import { ValidationsTemplate } from "../ValidationsTemplate";
-import type { MessageRule, RuleConfig } from "../types";
+import type { MessageRule, RuleConfig, ValidationContext } from "../types";
 
 /**
  * Rules as written in a field config for date, time, datetime-local, month and week.
@@ -15,6 +15,7 @@ export interface TimeRules {
   readonly type?: MessageRule;
 }
 
+/** `badInput` counts as a value: the user did type something. */
 export class TimeRequired extends ValidationStrategy<boolean, string> {
   readonly errorType = "valueMissing" as const;
   isValid(_value: string): boolean {
@@ -22,23 +23,29 @@ export class TimeRequired extends ValidationStrategy<boolean, string> {
   }
 }
 
-export class TimeMin extends ValidationStrategy<string, string> {
+/**
+ * Not before `min`. In an overnight range (`min > max`), a value up to `max` is valid too. A value
+ * outside the range fails both `min` and `max`, as in the browser.
+ */
+export class TimeMin extends ValidationStrategy<string, string, TimeRules> {
   readonly errorType = "rangeUnderflow" as const;
-  isValid(_value: string): boolean {
+  isValid(_value: string, _context: ValidationContext, _rules: TimeRules): boolean {
     throw new Error("Not implemented");
   }
 }
 
-export class TimeMax extends ValidationStrategy<string, string> {
+/** Not after `max`. In an overnight range (`min > max`), a value from `min` on is valid too. */
+export class TimeMax extends ValidationStrategy<string, string, TimeRules> {
   readonly errorType = "rangeOverflow" as const;
-  isValid(_value: string): boolean {
+  isValid(_value: string, _context: ValidationContext, _rules: TimeRules): boolean {
     throw new Error("Not implemented");
   }
 }
 
-export class TimeStep extends ValidationStrategy<number, string> {
+/** Aligned to the step, counting from `min`. */
+export class TimeStep extends ValidationStrategy<number, string, TimeRules> {
   readonly errorType = "stepMismatch" as const;
-  isValid(_value: string): boolean {
+  isValid(_value: string, _context: ValidationContext, _rules: TimeRules): boolean {
     throw new Error("Not implemented");
   }
 }
@@ -53,7 +60,6 @@ export class TimeType extends BuiltInValidationStrategy<string> {
 
 /**
  * Receives the value and the limits as strings in the input's own format.
- * Open issue: for an overnight range (min > max), TimeMin needs `max` and TimeMax needs `min`, but a strategy only receives its own rule.
  */
 export class TimeValidations extends ValidationsTemplate<TimeRules, string> {
   protected readonly strategies: StrategiesFor<TimeRules, string> = {

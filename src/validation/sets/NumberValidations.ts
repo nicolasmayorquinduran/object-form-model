@@ -1,6 +1,6 @@
 import { BuiltInValidationStrategy, ValidationStrategy, type StrategiesFor } from "../ValidationStrategy";
 import { ValidationsTemplate } from "../ValidationsTemplate";
-import type { MessageRule, RuleConfig } from "../types";
+import type { MessageRule, RuleConfig, ValidationContext } from "../types";
 
 /** Rules for number and range. Range validates exactly like number (no browser-style value correction). */
 export interface NumberRules {
@@ -12,6 +12,7 @@ export interface NumberRules {
   readonly type?: MessageRule;
 }
 
+/** `badInput` counts as a value: the user did type something. */
 export class NumberRequired extends ValidationStrategy<boolean, number> {
   readonly errorType = "valueMissing" as const;
   isValid(_value: number): boolean {
@@ -34,9 +35,9 @@ export class NumberMax extends ValidationStrategy<number, number> {
 }
 
 /** Valid when `(value - base) / step` is within 1e-9 of a whole number. The base is `min ?? 0`. */
-export class NumberStep extends ValidationStrategy<number, number> {
+export class NumberStep extends ValidationStrategy<number, number, NumberRules> {
   readonly errorType = "stepMismatch" as const;
-  isValid(_value: number): boolean {
+  isValid(_value: number, _context: ValidationContext, _rules: NumberRules): boolean {
     throw new Error("Not implemented");
   }
 }

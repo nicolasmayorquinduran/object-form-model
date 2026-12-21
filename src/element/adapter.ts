@@ -26,8 +26,8 @@ export class ElementAdapter<Snapshot extends ElementSnapshot> {
     return new ElementAdapter({ ...this.snapshot, ...changes }, this.handle);
   }
 
-  /** Command: delegates to the handle. Does nothing without one. */
-  focus(_options?: FocusOptions): void {
+  /** Command: delegates to the handle. Without one it does nothing and returns `false`. */
+  focus(_options?: FocusOptions): boolean {
     throw new Error("Not implemented");
   }
 

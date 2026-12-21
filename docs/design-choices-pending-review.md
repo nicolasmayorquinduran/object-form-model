@@ -144,3 +144,25 @@ Both forms type-check today (`registrationForm` and `registrationForm2` in the w
 With b or c, the "a field can't depend on itself" check in the walkthrough's Part E goes away.
 
 **Your decision:** (2026-12-21) Remove it and re-run every custom rule after any value change (b). The form caches each control's payload value, so `toPayload` isn't called again for unchanged fields. A rule still can't read its own field from the dependencies, because their type excludes it.
+
+---
+
+## 10. Overnight time ranges (`min > max`)
+
+**Problem:** a rule only received its own parameter, so `min: "20:00"` couldn't see `max: "02:00"` and would reject `"01:15"`. `step` had the same problem, because it counts from `min`.
+
+**Your decision:** (2026-12-21) Every rule receives the field's rules as a third parameter: `isValid(value, context, rules)`. A value outside an overnight range fails both `min` and `max`, as in the browser.
+
+---
+
+## 11. Unreadable input (`badInput`)
+
+**Problem:** when the user types `1e` in a number field the value is `NaN`, so `min`, `max` and `step` could fail as well as `type`.
+
+**Your decision:** (2026-12-21) Only `type` fails. `required` passes, and every other rule is `NotApplicable`, as in the browser.
+
+---
+
+## 12. `focusFirstInvalid()` when an invalid field isn't rendered
+
+**Your decision:** (2026-12-21) It skips to the next invalid field that has an element. The developer must be told when there is none, so it returns `{ focused, skipped }`: `focused` is `undefined` when nothing could be focused, and `skipped` names the invalid fields without an element. `focusField` and `focusElement` return `false` when there is no element.

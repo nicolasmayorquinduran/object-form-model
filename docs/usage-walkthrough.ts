@@ -693,9 +693,8 @@ function scenario05_badInput() {
   form.controls.age.value; //                        → NaN (what `toPayload` receives)
   form.controls.age.validationState.errorsState.required?.isValid; // → Valid: badInput counts as a value
   form.controls.age.validationState.errorsState.type?.isValid; //     → Invalid ("Not a number")
-  form.controls.age.validationState.errorsState.min?.isValid; //      → NotApplicable? or Valid? 💬 see below
-  // ⚠ DX: with badInput, the value is NaN. The browser reports ONLY badInput in that case.
-  //   I'd expect min/max/step to be NotApplicable, not Invalid. Not written down anywhere yet.
+  form.controls.age.validationState.errorsState.min?.isValid; //      → NotApplicable: there is no readable value to compare
+  // Same as the browser, which reports only the unreadable input.
 }
 
 /** 6. Cross-field: confirm password, then change the password AFTER it. */
@@ -761,7 +760,7 @@ function scenario08_overnightTime() {
   check("21:30"); // → Valid   (after min)
   check("01:15"); // → Valid   (before max, past midnight)
   check("02:00"); // → Valid   (bounds are inclusive)
-  check("12:00"); // → Invalid (the error is reported on... min or max? 💬 needs deciding)
+  check("12:00"); // → Invalid (both `min` and `max` fail, as in the browser)
 }
 
 /** 9. Conditional fields: company name (custom rule) and VAT number (disabled element). */
@@ -821,6 +820,8 @@ function scenario12_placeholder() {
   form.controls.country.validationState.errorsState.type?.isValid; //     → NotApplicable (empty)
 }
 
+declare const openAboutYou: () => void;
+
 /** 13. A field that is not rendered is still validated. */
 function scenario13_hiddenSection() {
   const unbind = bind("bio", $("bio"));
@@ -828,7 +829,10 @@ function scenario13_hiddenSection() {
   unbind(); //                                        the user collapsed the "About you" section
   form.controls.bio.value; //                         → "xxx…" kept
   form.controls.bio.validationState.isValid; //       → Invalid: still blocks submit
-  form.focusFirstInvalid(); //                        → can't focus bio (no handle): skips to the next? 💬
+  const { focused, skipped } = form.focusFirstInvalid();
+  // If `bio` is the only invalid field: focused → undefined, skipped → ["bio"].
+  // The user can't see what is wrong, so the app has to open that section:
+  if (focused === undefined && skipped.includes("bio")) openAboutYou();
 }
 
 /** 14. Wiring mistakes are caught at runtime when types can't see them. */
@@ -860,7 +864,7 @@ function scenario15_programmatic() {
 async function scenario16_submit(send: (r: Registration) => Promise<void>) {
   commit(form.markAllTouched()); //                   every error becomes visible
   if (form.isValid === ValidationResultEnum.Invalid) {
-    form.focusFirstInvalid({ preventScroll: false }); // in the order of `fields`: fullName first
+    form.focusFirstInvalid({ preventScroll: false }); // in the order of `fields`: fullName first (unrendered fields: scenario 13)
     return;
   }
   const payload = form.getPayload(); //               Registration | undefined

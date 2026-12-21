@@ -15,7 +15,7 @@ import type { ControlAttributes, ControlInit, ControlState } from "./types";
  *
  * - **State changes** return a new control, or `this` when nothing changes, so frameworks can
  *   detect changes by reference.
- * - **Commands** return `void` and act through the adapter's handle.
+ * - **Commands** act through the adapter's handle and never change state.
  *
  * All state derives from the held adapter snapshot(s). The framework guarantees that the held
  * adapters match the mounted elements by calling `update` and `removeElement`.
@@ -157,8 +157,11 @@ export abstract class FormControl<Kind extends ElementKind> {
 
   // ---- Commands
 
-  /** Groups focus the checked option, or else the first enabled one. Does nothing without a handle. */
-  focusElement(_options?: FocusOptions): void {
+  /**
+   * Groups focus the checked option, or else the first enabled one. Without a handle it does
+   * nothing and returns `false`.
+   */
+  focusElement(_options?: FocusOptions): boolean {
     throw new Error("Not implemented");
   }
 }

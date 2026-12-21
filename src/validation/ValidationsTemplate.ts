@@ -9,8 +9,10 @@ import type { BuiltInValidationStrategy, StrategiesFor, ValidationStrategy } fro
  * 1. `disabled` → every rule `NotApplicable`; overall `NotApplicable`.
  * 2. `required` is always evaluated.
  * 3. When `isEmpty(value)`, every other rule (built-in checks included) is `NotApplicable`.
- * 4. Otherwise each configured rule, and every built-in check, is `Valid` or `Invalid`.
- * 5. Overall result: `Invalid > Valid > NotApplicable > Undefined`.
+ * 4. With `badInput` there is no readable value to check: only `required` (which passes) and `type`
+ *    (which fails) are evaluated, and every other rule is `NotApplicable`.
+ * 5. Otherwise each configured rule, and every built-in check, is `Valid` or `Invalid`.
+ * 6. Overall result: `Invalid > Valid > NotApplicable > Undefined`.
  *
  * `errorsState` contains only configured rules and built-in checks.
  */
@@ -25,7 +27,7 @@ export abstract class ValidationsTemplate<Rules, Value> {
   /** Pure: same value and context, same result. */
   validate(value: Value, context: ValidationContext): RulesState<keyof Rules & string> {
     type Key = keyof Rules & string;
-    type AnyStrategy = ValidationStrategy<unknown, Value> | BuiltInValidationStrategy<Value>;
+    type AnyStrategy = ValidationStrategy<unknown, Value, Rules> | BuiltInValidationStrategy<Value>;
     const strategies = this.strategies as unknown as Record<Key, new (config?: unknown) => AnyStrategy>;
     const isEmpty = this.isEmpty(value, context);
     const errorsState: Partial<Record<Key, ErrorState>> = {};
@@ -35,10 +37,11 @@ export abstract class ValidationsTemplate<Rules, Value> {
       // `type` is the only built-in check: it runs even when it isn't configured.
       if (config === undefined && key !== "type") continue;
       const strategy = new strategies[key](config);
-      const applies = !context.disabled && (key === "required" || !isEmpty);
+      const isReadable = key === "type" || !context.badInput;
+      const applies = !context.disabled && (key === "required" || (!isEmpty && isReadable));
       const isValid = !applies
         ? ValidationResultEnum.NotApplicable
-        : strategy.isValid(value, context)
+        : strategy.isValid(value, context, this.rules)
           ? ValidationResultEnum.Valid
           : ValidationResultEnum.Invalid;
       errorsState[key] = { type: strategy.errorType, isValid, message: strategy.message };
