@@ -1,18 +1,54 @@
 import { FormControl } from "../FormControl";
-import type { SelectKind } from "../../element/types";
-import type { ValidatorInput } from "../../validation/ValidatorInput";
-import type { HeldFor, RulesFor, ValidationRulesFor } from "../../kind/types";
+import type { ElementKind } from "../../element/types";
+import type { ControlValueFor } from "../../kind/types";
+import type { ValidationContext } from "../../validation/types";
+import { SingleOptionValidations } from "../../validation/sets/SingleOptionValidations";
+import { MultipleOptionValidations } from "../../validation/sets/MultipleOptionValidations";
 
 /**
- * Control for single and multiple `<select>`. `selected` comes from the selected options (a selected placeholder
- * with `value=""` counts as nothing selected); `available` lists the enabled options.
+ * Control for single and multiple `<select>`. Its value is the selected option's value (`select`) or the selected
+ * values (`select:multiple`).
+ * A selected placeholder with `value=""` counts as nothing selected.
  */
-export class SelectControl<K extends SelectKind> extends FormControl<K> {
-  protected toValidatorInput(_held: HeldFor<K>): ValidatorInput {
-    throw new Error("Not implemented");
+export class SelectControl extends FormControl<ElementKind.Select> {
+  get value(): ControlValueFor<ElementKind.Select> {
+    return this.held.snapshot.options.filter((o) => o.selected).map((o) => o.value)[0] ?? "";
   }
 
-  protected normalizeRules(_rules: RulesFor<K>): ValidationRulesFor<K> {
-    throw new Error("Not implemented");
+  setValue(value: ControlValueFor<ElementKind.Select>): this {
+    return this.withHeld(this.held.with({ options: this.held.snapshot.options.map((o) => ({ ...o, selected: o.value === value })) }));
+  }
+
+  get validators() {
+    return new SingleOptionValidations(this.rules);
+  }
+
+  protected get context(): ValidationContext {
+    return {
+      disabled: this.held.snapshot.disabled,
+      available: this.held.snapshot.options.filter((o) => !o.disabled).map((o) => o.value),
+    };
+  }
+}
+
+/** See `SelectControl`. */
+export class SelectMultipleControl extends FormControl<ElementKind.SelectMultiple> {
+  get value(): ControlValueFor<ElementKind.SelectMultiple> {
+    return this.held.snapshot.options.filter((o) => o.selected).map((o) => o.value);
+  }
+
+  setValue(value: ControlValueFor<ElementKind.SelectMultiple>): this {
+    return this.withHeld(this.held.with({ options: this.held.snapshot.options.map((o) => ({ ...o, selected: value.includes(o.value) })) }));
+  }
+
+  get validators() {
+    return new MultipleOptionValidations(this.rules);
+  }
+
+  protected get context(): ValidationContext {
+    return {
+      disabled: this.held.snapshot.disabled,
+      available: this.held.snapshot.options.filter((o) => !o.disabled).map((o) => o.value),
+    };
   }
 }

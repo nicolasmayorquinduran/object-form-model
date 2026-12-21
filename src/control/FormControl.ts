@@ -1,8 +1,13 @@
 import type { ElementKind } from "../element/types";
-import type { ValidationsState } from "../validation/types";
-import type { ValidatorInput } from "../validation/ValidatorInput";
-import type { ValidationsTemplate } from "../validation/ValidationsTemplate";
-import type { AdapterFor, ControlValueFor, HeldFor, RuleKeyFor, RulesFor, ValidationRulesFor } from "../kind/types";
+import { ValidationResultEnum, type ErrorState, type ValidationContext, type ValidationsState } from "../validation/types";
+import { combineResults, type ValidationsTemplate } from "../validation/ValidationsTemplate";
+import type {
+  AdapterFor,
+  ControlValueFor,
+  HeldFor,
+  RuleKeyFor,
+  RulesFor,
+} from "../kind/types";
 import type { ControlAttributes, ControlInit, ControlState } from "./types";
 
 /**
@@ -17,59 +22,72 @@ import type { ControlAttributes, ControlInit, ControlState } from "./types";
  * Before any element is given, the control holds an adapter with an empty snapshot and no handle.
  */
 export abstract class FormControl<Kind extends ElementKind> {
+  /** Created from its element(s) and its rules. `state` is only given when a control copies itself. */
   constructor(
+    protected readonly held: HeldFor<Kind>,
+    protected readonly rules: RulesFor<Kind>,
     protected readonly init: ControlInit<Kind>,
-    protected readonly state?: ControlState<Kind>,
+    protected readonly state: Partial<ControlState<Kind>> = {},
   ) {}
 
   // ---- Defined per kind by subclasses
 
-  /** Builds the normalized input from what the control holds. */
-  protected abstract toValidatorInput(held: HeldFor<Kind>): ValidatorInput;
+  /** The current value: what `setValue` accepts, `toPayload` and custom rules receive. */
+  abstract get value(): ControlValueFor<Kind>;
 
-  /** Converts config rules into what the validation set expects (identity except for time kinds). */
-  protected abstract normalizeRules(rules: RulesFor<Kind>): ValidationRulesFor<Kind>;
+  /** New current value. Never changes `initialValue`. */
+  abstract setValue(value: ControlValueFor<Kind>): this;
 
-  /** A copy with `changes` applied, or `this` when nothing would change. */
-  protected with(_changes: Partial<ControlState<Kind>>): this {
-    throw new Error("Not implemented");
-  }
+  /** The kind's validation set: created with this control's rules, it validates this control's `value`. */
+  abstract get validators(): ValidationsTemplate<RulesFor<Kind>, ControlValueFor<Kind>>;
 
-  protected get validations(): ValidationsTemplate<ValidationRulesFor<Kind>> {
-    throw new Error("Not implemented");
+  /** What the validators need from the element besides the value. */
+  protected abstract get context(): ValidationContext;
+
+  /** A copy that holds `held`, or `this` when the value would stay the same. */
+  protected withHeld(held: HeldFor<Kind>): this {
+    // `{ ...this }` would lose every getter and method, so the copy is created by its own class.
+    const Control = this.constructor as new (
+      held: HeldFor<Kind>,
+      rules: RulesFor<Kind>,
+      init: ControlInit<Kind>,
+      state: Partial<ControlState<Kind>>,
+    ) => this;
+    const next = new Control(held, this.rules, this.init, { ...this.state, initialValue: this.initialValue });
+    return sameValue(next.value, this.value) ? this : next;
   }
 
   // ---- Derived state
 
   get name(): string {
-    throw new Error("Not implemented");
+    return this.init.name;
   }
 
   get kind(): Kind {
-    throw new Error("Not implemented");
+    return this.init.kind;
   }
 
-  get input(): ValidatorInput {
-    throw new Error("Not implemented");
+  get initialValue(): ControlValueFor<Kind> {
+    return this.state.initialValue ?? this.value;
   }
 
-  /** Rules and custom validators combined: `Invalid > Valid > NotApplicable > Undefined`. */
+  /** Rules and custom rules combined: `Invalid > Valid > NotApplicable > Undefined`. */
   get validationState(): ValidationsState<RuleKeyFor<Kind>> {
-    throw new Error("Not implemented");
-  }
-
-  /** The current value, in the same shape that `setValue` accepts. */
-  get value(): ControlValueFor<Kind> {
-    throw new Error("Not implemented");
-  }
-
-  get initialValue(): ControlValueFor<Kind> | undefined {
-    throw new Error("Not implemented");
+    const rules = this.validators.validate(this.value, this.context);
+    const customErrors: Record<string, ErrorState> = {};
+    for (const rule of this.init.customRules) {
+      const isValid = this.context.disabled
+        ? ValidationResultEnum.NotApplicable
+        : rule.validate(this.value, this.state.dependencies ?? {});
+      customErrors[rule.name] = { type: "customError", isValid, message: rule.message };
+    }
+    const results = [rules.isValid, ...Object.values(customErrors).map((e) => e.isValid)];
+    return { isValid: combineResults(results), errorsState: rules.errorsState, customErrors };
   }
 
   /** Shallow comparison of `value` against `initialValue`. */
   get hasChanged(): boolean {
-    throw new Error("Not implemented");
+    return !sameValue(this.value, this.initialValue);
   }
 
   get isTouched(): boolean {
@@ -82,7 +100,7 @@ export abstract class FormControl<Kind extends ElementKind> {
 
   /** From the snapshot. A group is disabled when all of its options are. */
   get isDisabled(): boolean {
-    throw new Error("Not implemented");
+    return this.context.disabled;
   }
 
   get attributes(): ControlAttributes {
@@ -109,11 +127,6 @@ export abstract class FormControl<Kind extends ElementKind> {
     throw new Error("Not implemented");
   }
 
-  /** New current value. Never changes `initialValue`. */
-  setValue(_value: ControlValueFor<Kind>): this {
-    throw new Error("Not implemented");
-  }
-
   /** New `initialValue`. Also updates the current value when the field has not changed. */
   patchValue(_value: ControlValueFor<Kind>): this {
     throw new Error("Not implemented");
@@ -137,7 +150,7 @@ export abstract class FormControl<Kind extends ElementKind> {
     throw new Error("Not implemented");
   }
 
-  /** New values for the fields that the validators depend on. Same instance when they are shallow-equal. */
+  /** New payload values of the other fields, for the custom rules. Same instance when they are shallow-equal, or without custom rules. */
   withDependencies(_values: Readonly<Record<string, unknown>>): this {
     throw new Error("Not implemented");
   }
@@ -148,4 +161,12 @@ export abstract class FormControl<Kind extends ElementKind> {
   focusElement(_options?: FocusOptions): void {
     throw new Error("Not implemented");
   }
+}
+
+/** Shallow comparison, so two lists with the same items are the same value. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, i) => Object.is(item, b[i]));
+  }
+  return Object.is(a, b);
 }

@@ -1,7 +1,6 @@
 import { BuiltInValidationStrategy, ValidationStrategy, type StrategiesFor } from "../ValidationStrategy";
 import { ValidationsTemplate } from "../ValidationsTemplate";
-import type { MessageRule, RuleConfig } from "../types";
-import type { ValidatorInput } from "../ValidatorInput";
+import type { MessageRule, RuleConfig, ValidationContext } from "../types";
 
 /** Rules for a single select and a radio group. */
 export interface SingleOptionRules {
@@ -9,29 +8,29 @@ export interface SingleOptionRules {
   readonly type?: MessageRule;
 }
 
-export class SingleOptionRequired extends ValidationStrategy<boolean> {
+export class SingleOptionRequired extends ValidationStrategy<boolean, string> {
   readonly errorType = "valueMissing" as const;
-  isValid(_input: ValidatorInput): boolean {
-    throw new Error("Not implemented");
+  isValid(value: string): boolean {
+    return !this.parameter || value !== "";
   }
 }
 
-/** Built in, shared by both option sets: every selected value is in `available`. */
-export class OptionsType extends BuiltInValidationStrategy {
+/** Built in: the selected value is in the context's `available`. */
+export class SingleOptionType extends BuiltInValidationStrategy<string> {
   readonly errorType = "typeMismatch" as const;
-  isValid(_input: ValidatorInput): boolean {
-    throw new Error("Not implemented");
+  isValid(value: string, { available = [] }: ValidationContext): boolean {
+    return available.includes(value);
   }
 }
 
-export class SingleOptionValidations extends ValidationsTemplate<SingleOptionRules> {
-  protected readonly strategies: StrategiesFor<SingleOptionRules> = {
+export class SingleOptionValidations extends ValidationsTemplate<SingleOptionRules, string> {
+  protected readonly strategies: StrategiesFor<SingleOptionRules, string> = {
     required: SingleOptionRequired,
-    type: OptionsType,
+    type: SingleOptionType,
   };
 
-  /** Empty when nothing is selected. */
-  protected isEmpty(_input: ValidatorInput): boolean {
-    throw new Error("Not implemented");
+  /** Empty when nothing, or a placeholder with `value=""`, is selected. */
+  protected isEmpty(value: string): boolean {
+    return value === "";
   }
 }

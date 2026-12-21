@@ -1,5 +1,4 @@
 export * from "./types";
-export * from "./ValidatorInput";
 export * from "./ValidationStrategy";
 export * from "./ValidationsTemplate";
 export * from "./sets/TextValidations";

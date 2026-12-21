@@ -1,26 +1,24 @@
-import type { ElementKind, TagFor } from "../element/types";
+import type { ElementKind } from "../element/types";
 import type { ElementsByTag, FrameworkAdapters } from "../element/adapter";
 import type { FormControl } from "../control/FormControl";
 import type { ValidationResultEnum } from "../validation/types";
-import type { ValidatorInput } from "../validation/ValidatorInput";
-import type { ControlValueFor, RulesFor } from "../kind/types";
+import type { ControlValueFor, RulesFor, TagFor } from "../kind/types";
 
-/** Payload values of the other fields that a custom validator declared in `dependsOn`. */
+/** Payload values of every other field. A field that can be disabled already accepts `undefined`. */
 export type DependencyValues<Payload, K extends keyof Payload> = {
-  readonly [D in Exclude<keyof Payload, K>]?: Payload[D] | undefined;
+  readonly [D in Exclude<keyof Payload, K>]: Payload[D];
 };
 
 /**
- * A custom (and optionally cross-field) validator. It runs even when the field is empty, which is
+ * A custom (and optionally cross-field) rule. It runs even when the field is empty, which is
  * what makes conditional rules possible, and it is `NotApplicable` when the field is disabled.
- * Each dependency receives that field's payload value even when that field is invalid; it is
- * `undefined` only when that field is disabled.
+ * It re-runs after any value change in the form. `dependencies` holds the payload value of every
+ * other field, even when that field is invalid; a disabled field is `undefined`.
  */
-export interface CustomValidator<Payload, K extends keyof Payload> {
+export interface CustomRule<Payload, K extends keyof Payload, Kind extends ElementKind> {
   /** Key of its entry in the control's `customErrors`. */
   readonly name: string;
-  readonly dependsOn?: readonly Exclude<keyof Payload, K>[];
-  validate(input: ValidatorInput, dependencies: DependencyValues<Payload, K>): ValidationResultEnum;
+  validate(value: ControlValueFor<Kind>, dependencies: DependencyValues<Payload, K>): ValidationResultEnum;
   readonly message?: string;
 }
 
@@ -29,11 +27,11 @@ export type CanDisable<Payload, K extends keyof Payload> = undefined extends Pay
 
 export interface FieldConfig<Payload, K extends keyof Payload, Kind extends ElementKind> {
   readonly kind: Kind;
-  /** Turns the normalized input into the type the payload declares for this field. */
-  toPayload(input: ValidatorInput): Payload[K];
+  /** Turns the control's value (typed by `kind`) into the type the payload declares for this field. */
+  toPayload(value: ControlValueFor<Kind>): Payload[K];
   /** Only the rules of this kind's validation set. */
   readonly rules?: RulesFor<Kind>;
-  readonly validators?: readonly CustomValidator<Payload, K>[];
+  readonly customRules?: readonly CustomRule<Payload, K, Kind>[];
   /**
    * Declares that this field's element may be disabled. A disabled field is `NotApplicable`, does
    * not block the form, and is `undefined` in the payload. If an element arrives disabled without
@@ -53,14 +51,19 @@ export type FieldsConfig<Payload> = {
 
 export type KindOf<Field> = Field extends { readonly kind: infer Kind extends ElementKind } ? Kind : never;
 
-export interface TypedFormConfig<Payload, Elements extends ElementsByTag, Fields extends FieldsConfig<Payload>> {
+export interface TypedFormConfig<
+  Payload,
+  Elements extends ElementsByTag,
+  Fields extends FieldsConfig<Payload>,
+> {
   /** Supplied by the framework package. */
   readonly adapters: FrameworkAdapters<Elements>;
   readonly fields: Fields;
 }
 
+/** One control per field, typed by its kind. Every field has one, even when it is optional in `Payload`. */
 export type ControlsOf<Payload, Fields extends FieldsConfig<Payload>> = {
-  readonly [K in keyof Payload]: FormControl<KindOf<Fields[K]>>;
+  readonly [K in keyof Payload]-?: FormControl<KindOf<Fields[K]>>;
 };
 
 /** Values for `setValue`/`patchValue`, typed by each field's kind. */

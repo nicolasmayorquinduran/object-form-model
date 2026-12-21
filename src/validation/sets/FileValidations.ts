@@ -1,7 +1,6 @@
 import { ValidationStrategy, type StrategiesFor } from "../ValidationStrategy";
 import { ValidationsTemplate } from "../ValidationsTemplate";
 import type { RuleConfig } from "../types";
-import type { ValidatorInput } from "../ValidatorInput";
 
 export interface FileRules {
   readonly required?: RuleConfig<boolean>;
@@ -14,37 +13,37 @@ export interface FileRules {
   readonly pattern?: RuleConfig<string>;
 }
 
-export class FileRequired extends ValidationStrategy<boolean> {
+export class FileRequired extends ValidationStrategy<boolean, readonly File[]> {
   readonly errorType = "valueMissing" as const;
-  isValid(_input: ValidatorInput): boolean {
+  isValid(_value: readonly File[]): boolean {
     throw new Error("Not implemented");
   }
 }
 
 /** Every file's MIME type or extension matches the `accept` list. */
-export class FileAccept extends ValidationStrategy<string> {
+export class FileAccept extends ValidationStrategy<string, readonly File[]> {
   readonly errorType = "typeMismatch" as const;
-  isValid(_input: ValidatorInput): boolean {
+  isValid(_value: readonly File[]): boolean {
     throw new Error("Not implemented");
   }
 }
 
-export class FilePattern extends ValidationStrategy<string> {
+export class FilePattern extends ValidationStrategy<string, readonly File[]> {
   readonly errorType = "patternMismatch" as const;
-  isValid(_input: ValidatorInput): boolean {
+  isValid(_value: readonly File[]): boolean {
     throw new Error("Not implemented");
   }
 }
 
-export class FileValidations extends ValidationsTemplate<FileRules> {
-  protected readonly strategies: StrategiesFor<FileRules> = {
+export class FileValidations extends ValidationsTemplate<FileRules, readonly File[]> {
+  protected readonly strategies: StrategiesFor<FileRules, readonly File[]> = {
     required: FileRequired,
     accept: FileAccept,
     pattern: FilePattern,
   };
 
   /** Empty when there are no files, or none of the files has a name. */
-  protected isEmpty(_input: ValidatorInput): boolean {
+  protected isEmpty(_value: readonly File[]): boolean {
     throw new Error("Not implemented");
   }
 }

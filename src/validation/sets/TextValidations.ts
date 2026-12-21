@@ -1,7 +1,6 @@
 import { ValidationStrategy, type StrategiesFor } from "../ValidationStrategy";
 import { ValidationsTemplate } from "../ValidationsTemplate";
 import type { RuleConfig } from "../types";
-import type { ValidatorInput } from "../ValidatorInput";
 
 /** Rules for text, search, password, hidden, tel and textarea. */
 export interface TextRules {
@@ -11,37 +10,37 @@ export interface TextRules {
   readonly pattern?: RuleConfig<string>;
 }
 
-export class TextRequired extends ValidationStrategy<boolean> {
+export class TextRequired extends ValidationStrategy<boolean, string> {
   readonly errorType = "valueMissing" as const;
-  isValid(_input: ValidatorInput): boolean {
+  isValid(_value: string): boolean {
     throw new Error("Not implemented");
   }
 }
 
-export class TextMinLength extends ValidationStrategy<number> {
+export class TextMinLength extends ValidationStrategy<number, string> {
   readonly errorType = "tooShort" as const;
-  isValid(_input: ValidatorInput): boolean {
+  isValid(_value: string): boolean {
     throw new Error("Not implemented");
   }
 }
 
-export class TextMaxLength extends ValidationStrategy<number> {
+export class TextMaxLength extends ValidationStrategy<number, string> {
   readonly errorType = "tooLong" as const;
-  isValid(_input: ValidatorInput): boolean {
+  isValid(_value: string): boolean {
     throw new Error("Not implemented");
   }
 }
 
 /** The whole value must match, as in the browser. */
-export class TextPattern extends ValidationStrategy<string> {
+export class TextPattern extends ValidationStrategy<string, string> {
   readonly errorType = "patternMismatch" as const;
-  isValid(_input: ValidatorInput): boolean {
+  isValid(_value: string): boolean {
     throw new Error("Not implemented");
   }
 }
 
 /** Shared with SpecificPatternValidations, which adds a built-in `type` check on top. */
-export const textStrategies: StrategiesFor<TextRules> = {
+export const textStrategies: StrategiesFor<TextRules, string> = {
   required: TextRequired,
   minLength: TextMinLength,
   maxLength: TextMaxLength,
@@ -49,11 +48,11 @@ export const textStrategies: StrategiesFor<TextRules> = {
 };
 
 /** Text has no built-in `type` check: every value is a valid string. */
-export class TextValidations extends ValidationsTemplate<TextRules> {
+export class TextValidations extends ValidationsTemplate<TextRules, string> {
   protected readonly strategies = textStrategies;
 
-  /** Empty when `valueAsText === ""`. */
-  protected isEmpty(_input: ValidatorInput): boolean {
+  /** Empty when the value is `""`. */
+  protected isEmpty(_value: string): boolean {
     throw new Error("Not implemented");
   }
 }

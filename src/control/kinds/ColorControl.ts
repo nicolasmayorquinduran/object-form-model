@@ -1,16 +1,26 @@
 import { FormControl } from "../FormControl";
-import type { ValidatorInput } from "../../validation/ValidatorInput";
-import type { HeldFor, RulesFor, ValidationRulesFor } from "../../kind/types";
+import type { ElementKind } from "../../element/types";
+import type { ControlValueFor } from "../../kind/types";
+import type { ValidationContext } from "../../validation/types";
+import { ColorValidations } from "../../validation/sets/ColorValidations";
 
 /**
- * Control for `<input type="color">`. `valueAsText` is the snapshot's value.
+ * Control for `<input type="color">`. Its value is the snapshot's `value`.
  */
-export class ColorControl extends FormControl<"input:color"> {
-  protected toValidatorInput(_held: HeldFor<"input:color">): ValidatorInput {
-    throw new Error("Not implemented");
+export class ColorControl extends FormControl<ElementKind.Color> {
+  get value(): ControlValueFor<ElementKind.Color> {
+    return this.held.snapshot.value;
   }
 
-  protected normalizeRules(_rules: RulesFor<"input:color">): ValidationRulesFor<"input:color"> {
-    throw new Error("Not implemented");
+  setValue(value: ControlValueFor<ElementKind.Color>): this {
+    return this.withHeld(this.held.with({ value }));
+  }
+
+  get validators() {
+    return new ColorValidations(this.rules);
+  }
+
+  protected get context(): ValidationContext {
+    return { disabled: this.held.snapshot.disabled };
   }
 }

@@ -18,7 +18,10 @@ import type {
  *
  * No field is ever excluded: a required field is always validated, and an optional field is
  * validated once it has a value. Disabled is the only exception (see `FieldConfig.canDisable`).
- * After any value change, the form revalidates the fields that depend on it.
+ * After any value change, every custom rule re-runs with the other fields' payload values. The form
+ * caches each control's payload value, so `toPayload` is not called again for unchanged fields.
+ *
+ * Create it with `createTypedForm`, which infers `Elements` and `Fields`.
  */
 export class TypedForm<Payload, Elements extends ElementsByTag, Fields extends FieldsConfig<Payload>> {
   constructor(
@@ -45,7 +48,7 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Fields extends F
     throw new Error("Not implemented");
   }
 
-  /** `toPayload(control.input)` for every field. `undefined` only when `isValid` is `Invalid`. */
+  /** `toPayload(control.value)` for every field. `undefined` only when `isValid` is `Invalid`. */
   getPayload(): Payload | undefined {
     throw new Error("Not implemented");
   }
@@ -108,15 +111,18 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Fields extends F
 }
 
 /**
- * Creates a form with `Payload` and `Elements` given explicitly while `Fields` is inferred from
- * the config. TypeScript cannot infer some type arguments while others are given, so the call
- * is split in two. Each field's kind then narrows its rules, its values and its element type.
+ * You give `Payload`; TypeScript infers `Elements` and the exact `fields`, so every field keeps its
+ * kind. TypeScript can't infer some type arguments while others are given in the same call, hence
+ * the extra `()`.
  *
- * @example
- * const form = createTypedForm<User, ReactElements>()({ adapters: reactAdapters, fields: { ... } });
+ * To declare `fields` separately, use `satisfies FieldsConfig<Payload>`: a type annotation would
+ * lose each field's kind.
  */
-export function createTypedForm<Payload, Elements extends ElementsByTag>() {
-  return <const Fields extends FieldsConfig<Payload>>(
-    config: TypedFormConfig<Payload, Elements, Fields>,
-  ): TypedForm<Payload, Elements, Fields> => new TypedForm(config);
+export function createTypedForm<Payload>() {
+  return <Elements extends ElementsByTag, const Fields extends FieldsConfig<Payload>>(
+    // Without the second part, a field that is not in `Payload` (a typo, for example) would compile.
+    config: TypedFormConfig<Payload, Elements, Fields> & {
+      readonly fields: { readonly [K in Exclude<keyof Fields, keyof Payload>]: never };
+    },
+  ): TypedForm<Payload, Elements, Fields> => new TypedForm<Payload, Elements, Fields>(config);
 }

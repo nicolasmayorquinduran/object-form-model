@@ -1,62 +1,82 @@
-import type { ElementKind, TagFor } from "../element/types";
+import { ElementKind } from "../element/types";
 import type { FormControl } from "../control/FormControl";
 import type { ControlInit, ControlState } from "../control/types";
-import type { ValidationsConstructor } from "../validation/ValidationsTemplate";
-import type { ValidationRulesFor } from "./types";
-import { TextControl } from "../control/kinds/TextControl";
+import type {
+  BooleanConfig,
+  FilesConfig,
+  HeldFor,
+  KindConfigMap,
+  NumberConfig,
+  OptionsConfig,
+  RulesFor,
+  TagFor,
+  TextConfig,
+} from "./types";
+import { EmailControl, TextControl, UrlControl } from "../control/kinds/TextControl";
 import { TextareaControl } from "../control/kinds/TextareaControl";
 import { NumberControl } from "../control/kinds/NumberControl";
 import { TimeControl } from "../control/kinds/TimeControl";
 import { ColorControl } from "../control/kinds/ColorControl";
 import { CheckboxControl } from "../control/kinds/CheckboxControl";
 import { FileControl } from "../control/kinds/FileControl";
-import { SelectControl } from "../control/kinds/SelectControl";
+import { SelectControl, SelectMultipleControl } from "../control/kinds/SelectControl";
 import { CheckboxGroupControl, RadioGroupControl } from "../control/kinds/GroupControl";
-import { TextValidations } from "../validation/sets/TextValidations";
-import { EmailValidations, UrlValidations } from "../validation/sets/SpecificPatternValidations";
-import { NumberValidations } from "../validation/sets/NumberValidations";
-import { TimeValidations } from "../validation/sets/TimeValidations";
-import { ColorValidations } from "../validation/sets/ColorValidations";
-import { BooleanValidations } from "../validation/sets/BooleanValidations";
-import { FileValidations } from "../validation/sets/FileValidations";
-import { SingleOptionValidations } from "../validation/sets/SingleOptionValidations";
-import { MultipleOptionValidations } from "../validation/sets/MultipleOptionValidations";
+import type { TextRules } from "../validation/sets/TextValidations";
+import type { SpecificPatternRules } from "../validation/sets/SpecificPatternValidations";
+import type { NumberRules } from "../validation/sets/NumberValidations";
+import type { TimeRules } from "../validation/sets/TimeValidations";
+import type { BooleanRules } from "../validation/sets/BooleanValidations";
+import type { FileRules } from "../validation/sets/FileValidations";
+import type { ColorRules } from "../validation/sets/ColorValidations";
+import type { SingleOptionRules } from "../validation/sets/SingleOptionValidations";
+import type { MultipleOptionRules } from "../validation/sets/MultipleOptionValidations";
+
+/**
+ * The single list of kinds: the tag its elements are read from, its control (which creates its
+ * validation set), and the types of its rules and value. `types` is an empty object at runtime;
+ * it only carries those two types. `KindConfigMap` and `TagFor` are derived from this list.
+ */
+export const kinds = {
+  [ElementKind.Text]: { tag: "input", control: TextControl, types: {} as TextConfig<TextRules> },
+  [ElementKind.Search]: { tag: "input", control: TextControl, types: {} as TextConfig<TextRules> },
+  [ElementKind.Password]: { tag: "input", control: TextControl, types: {} as TextConfig<TextRules> },
+  [ElementKind.Hidden]: { tag: "input", control: TextControl, types: {} as TextConfig<TextRules> },
+  [ElementKind.Tel]: { tag: "input", control: TextControl, types: {} as TextConfig<TextRules> },
+  [ElementKind.Email]: { tag: "input", control: EmailControl, types: {} as TextConfig<SpecificPatternRules> },
+  [ElementKind.Url]: { tag: "input", control: UrlControl, types: {} as TextConfig<SpecificPatternRules> },
+  [ElementKind.Textarea]: { tag: "textarea", control: TextareaControl, types: {} as TextConfig<TextRules> },
+  [ElementKind.Number]: { tag: "input", control: NumberControl, types: {} as NumberConfig<NumberRules> },
+  [ElementKind.Range]: { tag: "input", control: NumberControl, types: {} as NumberConfig<NumberRules> },
+  [ElementKind.Date]: { tag: "input", control: TimeControl, types: {} as TextConfig<TimeRules> },
+  [ElementKind.Time]: { tag: "input", control: TimeControl, types: {} as TextConfig<TimeRules> },
+  [ElementKind.DatetimeLocal]: { tag: "input", control: TimeControl, types: {} as TextConfig<TimeRules> },
+  [ElementKind.Month]: { tag: "input", control: TimeControl, types: {} as TextConfig<TimeRules> },
+  [ElementKind.Week]: { tag: "input", control: TimeControl, types: {} as TextConfig<TimeRules> },
+  [ElementKind.Color]: { tag: "input", control: ColorControl, types: {} as TextConfig<ColorRules> },
+  [ElementKind.Checkbox]: { tag: "input", control: CheckboxControl, types: {} as BooleanConfig<BooleanRules> },
+  [ElementKind.File]: { tag: "input", control: FileControl, types: {} as FilesConfig<FileRules> },
+  [ElementKind.Select]: { tag: "select", control: SelectControl, types: {} as TextConfig<SingleOptionRules> },
+  [ElementKind.SelectMultiple]: { tag: "select", control: SelectMultipleControl, types: {} as OptionsConfig<MultipleOptionRules> },
+  [ElementKind.RadioGroup]: { tag: "input", control: RadioGroupControl, types: {} as TextConfig<SingleOptionRules> },
+  [ElementKind.CheckboxGroup]: { tag: "input", control: CheckboxGroupControl, types: {} as OptionsConfig<MultipleOptionRules> },
+} as const;
 
 export interface KindDefinition<Kind extends ElementKind> {
   /** Which framework adapter reads this kind's elements. */
   readonly tag: TagFor<Kind>;
-  readonly control: new (init: ControlInit<Kind>, state?: ControlState<Kind>) => FormControl<Kind>;
-  readonly validations: ValidationsConstructor<ValidationRulesFor<Kind>>;
+  readonly types: KindConfigMap[Kind];
+  readonly control: new (
+    held: HeldFor<Kind>,
+    rules: RulesFor<Kind>,
+    init: ControlInit<Kind>,
+    state?: Partial<ControlState<Kind>>,
+  ) => FormControl<Kind>;
 }
 
 export type KindRegistry = { readonly [Kind in ElementKind]: KindDefinition<Kind> };
 
 /**
- * Closed map from each kind to its tag, control and validation set. It does not depend on any
- * framework, so it lives in the core. The `KindRegistry` type makes it exhaustive and keeps each
- * entry consistent with `KindRulesMap`.
+ * `kinds`, checked: this line fails to compile when a kind is missing or its control does not fit
+ * its types. The check is separate because `satisfies` on `kinds` itself would be circular.
  */
-export const kindRegistry: KindRegistry = {
-  "input:text": { tag: "input", control: TextControl, validations: TextValidations },
-  "input:search": { tag: "input", control: TextControl, validations: TextValidations },
-  "input:password": { tag: "input", control: TextControl, validations: TextValidations },
-  "input:hidden": { tag: "input", control: TextControl, validations: TextValidations },
-  "input:tel": { tag: "input", control: TextControl, validations: TextValidations },
-  "input:email": { tag: "input", control: TextControl, validations: EmailValidations },
-  "input:url": { tag: "input", control: TextControl, validations: UrlValidations },
-  textarea: { tag: "textarea", control: TextareaControl, validations: TextValidations },
-  "input:number": { tag: "input", control: NumberControl, validations: NumberValidations },
-  "input:range": { tag: "input", control: NumberControl, validations: NumberValidations },
-  "input:date": { tag: "input", control: TimeControl, validations: TimeValidations },
-  "input:time": { tag: "input", control: TimeControl, validations: TimeValidations },
-  "input:datetime-local": { tag: "input", control: TimeControl, validations: TimeValidations },
-  "input:month": { tag: "input", control: TimeControl, validations: TimeValidations },
-  "input:week": { tag: "input", control: TimeControl, validations: TimeValidations },
-  "input:color": { tag: "input", control: ColorControl, validations: ColorValidations },
-  "input:checkbox": { tag: "input", control: CheckboxControl, validations: BooleanValidations },
-  "input:file": { tag: "input", control: FileControl, validations: FileValidations },
-  select: { tag: "select", control: SelectControl, validations: SingleOptionValidations },
-  "select:multiple": { tag: "select", control: SelectControl, validations: MultipleOptionValidations },
-  "group:radio": { tag: "input", control: RadioGroupControl, validations: SingleOptionValidations },
-  "group:checkbox": { tag: "input", control: CheckboxGroupControl, validations: MultipleOptionValidations },
-};
+export const kindRegistry: KindRegistry = kinds;

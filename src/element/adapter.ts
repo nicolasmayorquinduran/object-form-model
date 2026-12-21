@@ -22,8 +22,8 @@ export class ElementAdapter<Snapshot extends ElementSnapshot> {
   ) {}
 
   /** A new adapter with `changes` applied to its snapshot. It keeps the same handle. */
-  with(_changes: Partial<Snapshot>): ElementAdapter<Snapshot> {
-    throw new Error("Not implemented");
+  with(changes: Partial<Snapshot>): ElementAdapter<Snapshot> {
+    return new ElementAdapter({ ...this.snapshot, ...changes }, this.handle);
   }
 
   /** Command: delegates to the handle. Does nothing without one. */

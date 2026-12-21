@@ -1,17 +1,14 @@
 import type { ElementKind } from "../element/types";
 import type { ValidationResultEnum } from "../validation/types";
-import type { ValidatorInput } from "../validation/ValidatorInput";
-import type { ValidationsConstructor } from "../validation/ValidationsTemplate";
-import type { ControlValueFor, HeldFor, RulesFor, ValidationRulesFor } from "../kind/types";
+import type { ControlValueFor } from "../kind/types";
 
 /**
- * A custom validator as the control receives it. The control knows nothing about `Payload`:
- * the form wraps the typed `CustomValidator` into this shape.
+ * A custom rule as the control receives it. The control knows nothing about `Payload`:
+ * the form wraps the typed `CustomRule` into this shape.
  */
-export interface ControlValidator {
+export interface ControlCustomRule<Kind extends ElementKind> {
   readonly name: string;
-  readonly dependsOn: readonly string[];
-  validate(input: ValidatorInput, dependencies: Readonly<Record<string, unknown>>): ValidationResultEnum;
+  validate(value: ControlValueFor<Kind>, dependencies: Readonly<Record<string, unknown>>): ValidationResultEnum;
   readonly message?: string;
 }
 
@@ -20,21 +17,18 @@ export interface ControlInit<Kind extends ElementKind> {
   readonly kind: Kind;
   /** The payload key, used as the element's `name`. */
   readonly name: string;
-  readonly rules: RulesFor<Kind>;
-  readonly validations: ValidationsConstructor<ValidationRulesFor<Kind>>;
-  readonly validators: readonly ControlValidator[];
+  readonly customRules: readonly ControlCustomRule<Kind>[];
   /** When false, an element that arrives disabled is a wiring error and `update` throws. */
   readonly canDisable: boolean;
 }
 
 /** Everything that changes between copies of a control. */
 export interface ControlState<Kind extends ElementKind> {
-  readonly held: HeldFor<Kind>;
-  /** Set by `patchValue`; otherwise by the first `update`. */
+  /** Set by `patchValue`; otherwise the value of the element the control was created with. */
   readonly initialValue: ControlValueFor<Kind> | undefined;
   readonly isTouched: boolean;
   readonly isFocused: boolean;
-  /** Current values of the fields this control's validators depend on. */
+  /** Payload values of every other field, for the custom rules. */
   readonly dependencies: Readonly<Record<string, unknown>>;
 }
 

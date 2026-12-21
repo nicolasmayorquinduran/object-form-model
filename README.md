@@ -39,9 +39,9 @@ framework event ──▶ adapter (frozen snapshot) ──▶ TypedForm / FormCo
 
 ```
 element ─▶ adapters[tag](element) ─▶ ElementAdapter { snapshot, handle }      (framework package)
-        ─▶ FormControl subclass for the kind ─▶ ValidatorInput                (core)
-        ─▶ ValidationsTemplate.validate(input, { disabled }) + custom validators
-        ─▶ toPayload(input) ─▶ Payload[K]                                     (TypedForm.getPayload)
+        ─▶ FormControl subclass for the kind ─▶ value + validation context    (core)
+        ─▶ ValidationsTemplate.validate(value, context) + custom rules(value)
+        ─▶ toPayload(value) ─▶ Payload[K]                                     (TypedForm.getPayload)
 ```
 
 ### Responsibilities
@@ -49,9 +49,9 @@ element ─▶ adapters[tag](element) ─▶ ElementAdapter { snapshot, handle }
 | Layer | Knows about | Responsible for |
 |---|---|---|
 | **Framework package** | its own elements | one reader per tag (`input`, `textarea`, `select`) that builds a snapshot and an `ElementHandle`; calling `updateField` / `removeElement`; rendering from the control's state and `attributes` |
-| **`kindRegistry`** (core, closed) | element kinds | mapping each kind to its tag, its `FormControl` subclass and its validation set |
-| **`FormControl`** (core) | one field's kind | building the `ValidatorInput`, normalizing rules, field state (touched, focused, initial value) |
-| **`ValidationsTemplate`** (core) | one value family | evaluating rules against a `ValidatorInput` |
+| **`kinds`** (core, closed) | element kinds | the single list that gives each kind its tag, its `FormControl` subclass, and its rules and value types |
+| **`FormControl`** (core) | one field's kind | building its typed value and validation context, field state (touched, focused, initial value) |
+| **`ValidationsTemplate`** (core) | one value family | evaluating rules against the value type of its family (`string`, `number`, `boolean`…) |
 | **`TypedForm`** (core) | `Payload` | creating controls, combining their state, cross-field revalidation, building the payload |
 
 ### Conventions
@@ -65,8 +65,8 @@ element ─▶ adapters[tag](element) ─▶ ElementAdapter { snapshot, handle }
 ## Quick start
 
 ```ts
-import { createTypedForm, ValidationResultEnum } from "@developing-out-of-curiosity-ts/object-form-model";
-import { reactAdapters, type ReactElements } from "some-react-integration"; // framework package
+import { createTypedForm, ElementKind, ValidationResultEnum } from "@developing-out-of-curiosity-ts/object-form-model";
+import { reactAdapters } from "some-react-integration"; // framework package
 
 interface User {
   age: number;
@@ -76,37 +76,36 @@ interface User {
   confirmPassword: string;
 }
 
-const form = createTypedForm<User, ReactElements>()({
+const form = createTypedForm<User>()({
   adapters: reactAdapters,
   fields: {
     age: {
-      kind: "input:number",
-      toPayload: (i) => i.valueAsNumber,
-      rules: { required: { value: true }, min: { value: 18, message: "Adults only" } },
+      kind: ElementKind.Number,
+      toPayload: (age) => age, // a number: each kind's value is typed
+      rules: { required: { parameter: true }, min: { parameter: 18, message: "Adults only" } },
     },
     email: {
-      kind: "input:email",
-      toPayload: (i) => i.valueAsText,
-      rules: { required: { value: true }, type: { message: "Invalid email" } },
+      kind: ElementKind.Email,
+      toPayload: (email) => email,
+      rules: { required: { parameter: true }, type: { message: "Invalid email" } },
     },
     role: {
-      kind: "select",
+      kind: ElementKind.Select,
       canDisable: true, // allowed because User["role"] accepts undefined
-      toPayload: (i) => i.valueAsArray.selected[0],
+      toPayload: (role) => role || undefined,
     },
     password: {
-      kind: "input:password",
-      toPayload: (i) => i.valueAsText,
-      rules: { required: { value: true }, minLength: { value: 8 } },
+      kind: ElementKind.Password,
+      toPayload: (password) => password,
+      rules: { required: { parameter: true }, minLength: { parameter: 8 } },
     },
     confirmPassword: {
-      kind: "input:password",
-      toPayload: (i) => i.valueAsText,
-      validators: [{
+      kind: ElementKind.Password,
+      toPayload: (confirmPassword) => confirmPassword,
+      customRules: [{
         name: "matchesPassword",
-        dependsOn: ["password"],
-        validate: (input, { password }) =>
-          input.valueAsText === password ? ValidationResultEnum.Valid : ValidationResultEnum.Invalid,
+        validate: (confirmPassword, { password }) =>
+          confirmPassword === password ? ValidationResultEnum.Valid : ValidationResultEnum.Invalid,
         message: "Passwords don't match",
       }],
     },
@@ -119,7 +118,14 @@ next.controls.age.validationState.isValid;          // ValidationResultEnum
 next.getPayload();                                  // User | undefined
 ```
 
-`createTypedForm<Payload, Elements>()(config)` is split in two calls so that `Payload` and `Elements` are given explicitly while the field kinds are inferred from the config. Each field's `kind` then narrows its `rules`, `setValue` values and `updateField` element type.
+You give `createTypedForm` the payload type; the element types and each field's `kind` are inferred from the config. TypeScript can't infer some type arguments while others are given in the same call, hence the extra `()`. Each field's `kind` then narrows its `rules`, `value`, `setValue` values and `updateField` element type.
+
+To declare the fields separately, use `satisfies`. A type annotation (`const fields: FieldsConfig<User> = …`) compiles, but loses each field's kind:
+
+```ts
+const fields = { /* … */ } satisfies FieldsConfig<User>;
+const form = createTypedForm<User>()({ adapters: reactAdapters, fields });
+```
 
 ---
 
@@ -127,21 +133,21 @@ next.getPayload();                                  // User | undefined
 
 ### Element kinds
 
-Each field declares its `kind`. The set of kinds is closed.
+Each field declares its `kind` with the exported `ElementKind` enum (plain strings are not accepted). The set of kinds is closed.
 
 | Kind | Tag read | Value family | Validation set |
 |---|---|---|---|
-| `input:text`, `input:search`, `input:password`, `input:hidden`, `input:tel`, `textarea` | input / textarea | value | `TextValidations` |
-| `input:email`, `input:url` | input | value | `EmailValidations`, `UrlValidations` |
-| `input:number`, `input:range` | input | value | `NumberValidations` |
-| `input:date`, `input:time`, `input:datetime-local`, `input:month`, `input:week` | input | value | `TimeValidations` |
-| `input:color` | input | value | `ColorValidations` |
-| `input:checkbox` (single) | input | checked | `BooleanValidations` |
-| `input:file` | input | files | `FileValidations` |
-| `select` | select | options | `SingleOptionValidations` |
-| `select:multiple` | select | options | `MultipleOptionValidations` |
-| `group:radio` | input (one per option) | options | `SingleOptionValidations` |
-| `group:checkbox` | input (one per option) | options | `MultipleOptionValidations` |
+| `Text`, `Search`, `Password`, `Hidden`, `Tel`, `Textarea` | input / textarea | value | `TextValidations` |
+| `Email`, `Url` | input | value | `EmailValidations`, `UrlValidations` |
+| `Number`, `Range` | input | value | `NumberValidations` |
+| `Date`, `Time`, `DatetimeLocal`, `Month`, `Week` | input | value | `TimeValidations` |
+| `Color` | input | value | `ColorValidations` |
+| `Checkbox` (single) | input | checked | `BooleanValidations` |
+| `File` | input | files | `FileValidations` |
+| `Select` | select | options | `SingleOptionValidations` |
+| `SelectMultiple` | select | options | `MultipleOptionValidations` |
+| `RadioGroup` | input (one per option) | options | `SingleOptionValidations` |
+| `CheckboxGroup` | input (one per option) | options | `MultipleOptionValidations` |
 
 If a snapshot's `type` (or a select's `multiple`) doesn't match the declared kind, `updateField` throws.
 
@@ -150,43 +156,42 @@ If a snapshot's `type` (or a select's `multiple`) doesn't match the declared kin
 ```ts
 interface FieldConfig<Payload, K, Kind> {
   kind: Kind;
-  toPayload(input: ValidatorInput): Payload[K];      // required: converts the input to the DTO's type
+  toPayload(value: ControlValueFor<Kind>): Payload[K]; // required: converts the value to the DTO's type
   rules?: RulesFor<Kind>;                            // only the rules of this kind's validation set
-  validators?: CustomValidator<Payload, K>[];        // custom and cross-field rules
+  customRules?: CustomRule<Payload, K, Kind>[];      // custom and cross-field rules
   canDisable?: boolean;                              // only when Payload[K] accepts undefined
 }
 ```
 
-`toPayload` is required because two fields of the same kind can map to different types (an `input:date` can become a `Date` or an ISO string). Each rule is `{ value, message? }`. Built-in checks only take `{ message? }`.
+`toPayload` is required because two fields of the same kind can map to different types (a `Date` input can become a `Date` or an ISO string). Each rule is `{ parameter, message? }`: the rule holds no value, the control passes its own. Built-in checks only take `{ message? }`.
 
 ### Values
 
-Values go into a control in the same shape the element holds, by value family:
+Each kind declares one plain value type in the `kinds` list (`ControlValueFor<Kind>`). It is what `setValue` / `patchValue` take, what `value` / `initialValue` hold, and what `toPayload` and custom rules receive:
 
-| Family | `setValue` / `patchValue` / `initialValue` |
+| Kinds | Value |
 |---|---|
-| value | `{ value: string }` |
-| checked | `{ checked: boolean }` |
-| files | `{ files: readonly File[] }` (a browser can't show these files in the input; the framework decides how to handle that) |
-| options | `{ selected: readonly string[] }` |
+| text, search, password, hidden, tel, email, url, textarea, color | `string` |
+| date, time, datetime-local, month, week | `string`, in the input's own format (`"2026-05-04"`, `"08:30"`) |
+| number, range | `number` (`NaN` when empty or unreadable) |
+| checkbox | `boolean` |
+| file | `readonly File[]` (a browser can't show these files in the input; the framework decides how to handle that) |
+| select, group:radio | `string` |
+| select:multiple, group:checkbox | `readonly string[]` |
 
 - **`initialValue` is inferred.** It's whatever `patchValue` last set. If `patchValue` was never called, it's the first snapshot taken from the element.
 - **`hasChanged`** compares the current value with `initialValue` (shallow comparison).
 - **`reset()`** restores `initialValue` and clears `isTouched`.
 
-### `ValidatorInput`
+### Validation context
 
-The normalized, read-only view of a field that validators and `toPayload` read. Each kind's control builds it from its snapshot, so a value that came from the DOM and one set with `setValue` validate the same way.
+Each validation set is typed by the value it validates (`ValidationsTemplate<Rules, Value>`, `ValidationStrategy<Parameter, Value>`), so a rule only sees what its kind holds. The set receives the control's `value` as it is, so a value that came from the DOM and one set with `setValue` validate the same way. What a rule needs besides the value travels in a context that the control builds from its snapshot:
 
 ```ts
-interface ValidatorInput {
-  readonly valueAsText: string;
-  readonly valueAsNumber: number;      // time kinds: milliseconds, or a count of months for `month`
-  readonly valueAsDate: Date | null;
-  readonly badInput: boolean;          // unparseable text typed by the user; counts as a value
-  readonly checked: boolean;
-  readonly files: readonly File[];
-  readonly valueAsArray: { readonly selected: readonly string[]; readonly available: readonly string[] };
+interface ValidationContext {
+  readonly disabled: boolean;               // a disabled field isn't validated
+  readonly badInput?: boolean;              // number and time kinds: the user typed something unreadable ("1e"); counts as a value
+  readonly available?: readonly string[];   // option kinds: values of the enabled options, for the built-in `type` check
 }
 ```
 
@@ -227,7 +232,7 @@ The immutable state of one field. It doesn't know about `Payload`.
 | Member | Description |
 |---|---|
 | `name`, `kind` | the payload key and the declared kind |
-| `input` | the `ValidatorInput` built from the snapshot |
+| `validators` | the kind's validation set, created with this field's rules (see [Validation context](#validation-context)) |
 | `validationState` | `{ isValid, errorsState, customErrors }` |
 | `value`, `initialValue`, `hasChanged` | see [Values](#values) |
 | `isTouched`, `isFocused`, `isDisabled` | interaction state, plus `disabled` from the snapshot |
@@ -236,7 +241,7 @@ The immutable state of one field. It doesn't know about `Payload`.
 | `removeElement(adapter?)` | the element unmounted: a group drops that option, other kinds keep their value |
 | `setValue(value)` / `patchValue(value)` / `reset()` | see [Values](#values) |
 | `markFocused()` / `markBlurred()` / `markTouched()` | interaction state changes (`markBlurred` also touches the field) |
-| `withDependencies(values)` | new values for the cross-field dependencies (called by the form) |
+| `withDependencies(values)` | new payload values of the other fields, for the custom rules (called by the form) |
 | `focusElement(options?)` | command |
 
 ### `TypedForm`
@@ -276,14 +281,16 @@ Results combine with the precedence **`Invalid > Valid > NotApplicable > Undefin
 1. **Disabled** fields aren't validated (`NotApplicable`), don't block the form, and are `undefined` in the payload. A field can only be disabled if it declares `canDisable: true`, which compiles only when its payload type accepts `undefined`. Otherwise `updateField` throws.
 2. **`required` is always evaluated.**
 3. **Empty optional fields pass.** When a field is empty, every rule except `required` is `NotApplicable`, built-in checks included.
-4. **No field is ever excluded.** A field that isn't rendered is still validated against its stored value. For fields that are only sometimes required, use a custom validator with `dependsOn`.
+4. **No field is ever excluded.** A field that isn't rendered is still validated against its stored value. For fields that are only sometimes required, use a custom rule.
 
 A field is **empty** when:
 
 | Family | Empty when |
 |---|---|
-| value | `valueAsText === ""` and not `badInput` |
-| checked | `checked === false` |
+| text-like and color | the value is `""` |
+| number | the value is `NaN` and there is no `badInput` |
+| time | the value is `""` and there is no `badInput` |
+| checked | the value is `false` |
 | files | there are no files, or none of the files has a name |
 | options | nothing is selected |
 
@@ -309,8 +316,8 @@ The element kind implies these checks, as in the browser. They always run (unles
 | Rule | Valid when… |
 |---|---|
 | `required` | not empty |
-| `minLength` / `maxLength` | `valueAsText.length` is within the bound |
-| `pattern` | the whole `valueAsText` matches |
+| `minLength` / `maxLength` | the value's length is within the bound |
+| `pattern` | the whole value matches |
 
 #### `EmailValidations`, `UrlValidations`
 
@@ -323,19 +330,18 @@ Range validates exactly like number. It doesn't correct values the way the brows
 | Rule | Valid when… |
 |---|---|
 | `required` | not empty |
-| `min` / `max` (`number`) | `valueAsNumber` is within the bound |
+| `min` / `max` (`number`) | the value is within the bound |
 | `step` (`number`) | `(value - base) / step` is within `1e-9` of a whole number; `base = min ?? 0`. Checked only when configured. |
-| `pattern` | `valueAsText` matches |
 | `type` (built in) | `!badInput` |
 
 #### `TimeValidations` — date, time, datetime-local, month, week
 
-Limits are written as strings in the input's own HTML format (`"2024-01-31"`, `"08:30"`, `"2024-01-31T08:30"`, `"2024-01"`, `"2024-W05"`). `step` is in the kind's unit: days for date, seconds for time and datetime-local, months for month, weeks for week. The time control converts the value and the limits into the same unit (milliseconds, or months for `month`), so a single set compares `valueAsNumber` for every time kind.
+Limits are written as strings in the input's own HTML format (`"2024-01-31"`, `"08:30"`, `"2024-01-31T08:30"`, `"2024-01"`, `"2024-W05"`). `step` is in the kind's unit: days for date, seconds for time and datetime-local, months for month, weeks for week. The set receives the value and the limits as strings in that format, and a single set covers every time kind.
 
 | Rule | Valid when… |
 |---|---|
 | `required` | not empty |
-| `min` / `max` | `valueAsNumber` is within the bound. For `time`, `min > max` is an overnight range: valid when `value >= min` **or** `value <= max`. |
+| `min` / `max` | the value is within the bound. For `time`, `min > max` is an overnight range: valid when `value >= min` **or** `value <= max`. |
 | `step` | aligned to the step from `min`. Checked only when configured. |
 | `type` (built in) | `!badInput` |
 
@@ -343,7 +349,7 @@ Limits are written as strings in the input's own HTML format (`"2024-01-31"`, `"
 
 | Rule | Valid when… |
 |---|---|
-| `required` | `checked === true` |
+| `required` | the value is `true` |
 
 #### `FileValidations`
 
@@ -358,7 +364,6 @@ Limits are written as strings in the input's own HTML format (`"2024-01-31"`, `"
 | Rule | Valid when… |
 |---|---|
 | `required` | not empty |
-| `pattern` | `valueAsText` matches |
 | `type` (built in) | `#rrggbb` |
 
 #### `SingleOptionValidations` — select, group:radio
@@ -376,40 +381,38 @@ Limits are written as strings in the input's own HTML format (`"2024-01-31"`, `"
 | `minLength` / `maxLength` | the number of selected items is within the bound |
 | `type` (built in) | every selected value is in `available` |
 
-### Custom and cross-field validators
+### Custom and cross-field rules
 
 ```ts
-interface CustomValidator<Payload, K> {
+interface CustomRule<Payload, K, Kind> {
   name: string;                                  // key in the control's customErrors
-  dependsOn?: Exclude<keyof Payload, K>[];
-  validate(input: ValidatorInput, deps: { [D]?: Payload[D] }): ValidationResultEnum;
+  validate(value: ControlValueFor<Kind>, others: Omit<Payload, K>): ValidationResultEnum;
   message?: string;
 }
 ```
 
 - They return the enum, so a rule can say "doesn't apply right now" (`NotApplicable`).
 - They **run even when the field is empty**, which makes conditionally required fields possible. They're `NotApplicable` when the field is disabled.
-- Each dependency receives the other field's payload value (`toPayload(input)`), **even when that field is invalid**. It's `undefined` only when that field is disabled.
+- They receive the payload value (`toPayload(value)`) of every other field, **even when that field is invalid**. It's `undefined` only when that field is disabled.
 - Their results go into `customErrors`, with `type: "customError"` (the browser's `ValidityState` key for custom checks).
-- The form keeps a reverse dependency index and calls `withDependencies` on every dependent field after any value change. Cycles are safe: dependencies are values, not validation results, so a change only goes one step.
+- Every custom rule **re-runs after any value change** in the form. The form caches each field's payload value, so `toPayload` isn't called again for fields that didn't change. Cycles are safe: rules receive values, not validation results.
 
 A conditionally required field:
 
 ```ts
 company: {
-  kind: "input:text",
-  toPayload: (i) => i.valueAsText || undefined,   // Payload: company?: string
-  validators: [{
+  kind: ElementKind.Text,
+  toPayload: (company) => company || undefined,   // Payload: company?: string
+  customRules: [{
     name: "requiredForBusiness",
-    dependsOn: ["isBusiness"],
-    validate: (input, { isBusiness }) =>
+    validate: (company, { isBusiness }) =>
       !isBusiness ? ValidationResultEnum.NotApplicable
-      : input.valueAsText !== "" ? ValidationResultEnum.Valid : ValidationResultEnum.Invalid,
+      : company !== "" ? ValidationResultEnum.Valid : ValidationResultEnum.Invalid,
   }],
 },
 ```
 
-Async validators and form-level validators are out of scope for v1. A form-level rule can be written as a field validator with `dependsOn`.
+Async custom rules and form-level rules are out of scope for v1. A form-level rule can be written as a field's custom rule.
 
 ---
 
@@ -455,8 +458,7 @@ The integration is responsible for:
 ```
 src/
   validation/            # Pure validation logic, no DOM
-    types.ts             # ValidationResultEnum, RuleConfig, MessageRule, ErrorState, ValidationsState
-    ValidatorInput.ts
+    types.ts             # ValidationResultEnum, RuleConfig, MessageRule, ValidationContext, ErrorState, …
     ValidationStrategy.ts   # ValidationStrategy, BuiltInValidationStrategy, StrategiesFor
     ValidationsTemplate.ts
     sets/                # One file per validation set
@@ -465,14 +467,14 @@ src/
     snapshots.ts         # Per-tag snapshots
     adapter.ts           # ElementAdapter, ElementHandle, FrameworkAdapters
   kind/                  # Kind → tag, control and validation set
-    types.ts             # KindRulesMap, RulesFor, ControlValueFor, …
-    registry.ts          # kindRegistry
+    types.ts             # RulesFor, ControlValueFor, TagFor, … derived from kinds
+    registry.ts          # kinds: the single list of kinds, checked by kindRegistry
   control/               # Single-field immutable state
     types.ts
     FormControl.ts
     kinds/               # One FormControl subclass per kind family
   form/                  # Form aggregate
-    types.ts             # FieldConfig, CustomValidator, TypedFormConfig, …
+    types.ts             # FieldConfig, CustomRule, TypedFormConfig, …
     TypedForm.ts         # TypedForm, createTypedForm
 ```
 

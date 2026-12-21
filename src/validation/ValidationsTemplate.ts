@@ -1,32 +1,58 @@
-import type { RulesState, ValidationContext } from "./types";
-import type { ValidatorInput } from "./ValidatorInput";
-import type { StrategiesFor } from "./ValidationStrategy";
+import { ValidationResultEnum, type ErrorState, type RulesState, type ValidationContext } from "./types";
+import type { BuiltInValidationStrategy, StrategiesFor, ValidationStrategy } from "./ValidationStrategy";
 
 /**
- * The rules of one value family. Holds only static rule configuration; the value is passed to
- * `validate` on each evaluation.
+ * The rules of one value family, validating one `Value` type. Holds only static rule
+ * configuration; the control passes its value to `validate` on each evaluation.
  *
  * Algorithm (browser semantics):
  * 1. `disabled` → every rule `NotApplicable`; overall `NotApplicable`.
  * 2. `required` is always evaluated.
- * 3. When `isEmpty(input)`, every other rule (built-in checks included) is `NotApplicable`.
+ * 3. When `isEmpty(value)`, every other rule (built-in checks included) is `NotApplicable`.
  * 4. Otherwise each configured rule, and every built-in check, is `Valid` or `Invalid`.
  * 5. Overall result: `Invalid > Valid > NotApplicable > Undefined`.
  *
  * `errorsState` contains only configured rules and built-in checks.
  */
-export abstract class ValidationsTemplate<Rules> {
+export abstract class ValidationsTemplate<Rules, Value> {
   constructor(protected readonly rules: Rules) {}
 
-  protected abstract readonly strategies: StrategiesFor<Rules>;
+  protected abstract readonly strategies: StrategiesFor<Rules, Value>;
 
   /** Whether the value is empty, as defined for this set's value family. */
-  protected abstract isEmpty(input: ValidatorInput): boolean;
+  protected abstract isEmpty(value: Value, context: ValidationContext): boolean;
 
-  /** Pure: same input and context, same result. */
-  validate(_input: ValidatorInput, _context: ValidationContext): RulesState<keyof Rules & string> {
-    throw new Error("Not implemented");
+  /** Pure: same value and context, same result. */
+  validate(value: Value, context: ValidationContext): RulesState<keyof Rules & string> {
+    type Key = keyof Rules & string;
+    type AnyStrategy = ValidationStrategy<unknown, Value> | BuiltInValidationStrategy<Value>;
+    const strategies = this.strategies as unknown as Record<Key, new (config?: unknown) => AnyStrategy>;
+    const isEmpty = this.isEmpty(value, context);
+    const errorsState: Partial<Record<Key, ErrorState>> = {};
+
+    for (const key of Object.keys(strategies) as Key[]) {
+      const config = this.rules[key];
+      // `type` is the only built-in check: it runs even when it isn't configured.
+      if (config === undefined && key !== "type") continue;
+      const strategy = new strategies[key](config);
+      const applies = !context.disabled && (key === "required" || !isEmpty);
+      const isValid = !applies
+        ? ValidationResultEnum.NotApplicable
+        : strategy.isValid(value, context)
+          ? ValidationResultEnum.Valid
+          : ValidationResultEnum.Invalid;
+      errorsState[key] = { type: strategy.errorType, isValid, message: strategy.message };
+    }
+
+    const results = (Object.values(errorsState) as ErrorState[]).map((e) => e.isValid);
+    return { isValid: context.disabled ? ValidationResultEnum.NotApplicable : combineResults(results), errorsState };
   }
 }
 
-export type ValidationsConstructor<Rules> = new (rules: Rules) => ValidationsTemplate<Rules>;
+/** `Invalid > Valid > NotApplicable > Undefined`. */
+export function combineResults(results: readonly ValidationResultEnum[]): ValidationResultEnum {
+  const { Invalid, Valid, NotApplicable, Undefined } = ValidationResultEnum;
+  return [Invalid, Valid, NotApplicable].find((result) => results.includes(result)) ?? Undefined;
+}
+
+export type ValidationsConstructor<Rules, Value> = new (rules: Rules) => ValidationsTemplate<Rules, Value>;

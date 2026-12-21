@@ -14,7 +14,7 @@ These choices were made while applying the reviewed design (commit `de94fc8`) an
 - a. Infer `Payload` from the `toPayload` return types, so a single call (`createTypedForm({ adapters, fields })`) is enough. You would no longer write the DTO type explicitly.
 - b. `new TypedForm<User, Elements, typeof fields>(...)`, with the fields declared in a separate `const`. It's more verbose.
 
-**Your decision:**
+**Your decision:** (2026-12-21) Field kinds become an exported `ElementKind` enum (as in `docs/my-experiments.ts`); plain string kinds are not accepted. Forms are created with an exported helper, `createTypedForm<User>()({ adapters, fields })`: only `Payload` is given, and `Elements` and the exact `Fields` are inferred. `TypedForm` gets its third generic (`Fields`) back, without a default, so `new TypedForm<User, Elements>(…)` can't silently lose the per-kind types.
 
 ---
 
@@ -28,7 +28,7 @@ These choices were made while applying the reviewed design (commit `de94fc8`) an
 - a. Make `TextValidations` generic (`TextValidations<R extends TextRules>`). That requires casts inside the class, which goes against the "no `any`" rule's intent.
 - b. Keep the current approach (reuse through composition).
 
-**Your decision:**
+**Your decision:** (2026-12-21) Keep it as is (b). `EmailValidations` and `UrlValidations` are subclasses of `SpecificPatternValidations`, which reuses `textStrategies`.
 
 ---
 
@@ -42,7 +42,7 @@ These choices were made while applying the reviewed design (commit `de94fc8`) an
 - a. Remove `pattern` from both, to follow the browser strictly.
 - b. Keep it.
 
-**Your decision:**
+**Your decision:** (2026-12-21) Remove `pattern` from number and color (a). Keep it on file, where it checks every file name. Special cases use `customRules`.
 
 ---
 
@@ -56,7 +56,7 @@ These choices were made while applying the reviewed design (commit `de94fc8`) an
 - a. A `TelValidations` with a built-in check (for example E.164). That isn't browser behavior.
 - b. Keep it as is.
 
-**Your decision:**
+**Your decision:** (2026-12-21) Keep it as is (b). Apps set the phone format with `pattern`.
 
 ---
 
@@ -70,7 +70,7 @@ These choices were made while applying the reviewed design (commit `de94fc8`) an
 - a. A helper per validator, `validator({ dependsOn: ["password"], validate: (input, { password }) => … })`, that infers the exact fields.
 - b. Keep it as is (simpler, less precise).
 
-**Your decision:**
+**Your decision:** (2026-12-21) Solved by #9: `dependsOn` is removed, so every other field's value is always passed. `DependencyValues` stops being optional: each value has exactly its payload type.
 
 ---
 
@@ -86,7 +86,7 @@ These choices were made while applying the reviewed design (commit `de94fc8`) an
 - a. Restore the interfaces (useful for mocking in tests, or for alternative implementations).
 - b. Keep it as is.
 
-**Your decision:**
+**Your decision:** (2026-12-21) Keep it as is (b): no separate interfaces.
 
 ---
 
@@ -100,4 +100,47 @@ These choices were made while applying the reviewed design (commit `de94fc8`) an
 - a. Make each control class non-generic, one per kind (for example `EmailControl`), so the types can be derived from the registry alone. That's many more classes.
 - b. Keep it as is.
 
-**Your decision:**
+**Your decision:** (2026-12-21) A single list, `kinds` in `src/kind/registry.ts`: tag, control, rules and value type of each kind. `KindConfigMap` and `TagFor` are derived from it, and `kindRegistry: KindRegistry = kinds` fails to compile when a kind is missing or wrong. (The "Why" above was wrong: deriving the types from the runtime object does work when each entry carries its types.)
+
+---
+
+## 8. Remove `createTypedForm` and create forms with `new TypedForm(config)`
+
+**Raised by you** in `docs/usage-walkthrough.ts` (next to `registrationForm2`).
+
+**Current:** `createTypedForm<Registration, DomElements>()(config)`. Its only advantage is inference: TypeScript can't infer `Fields` while `Payload` and `Elements` are given explicitly, so the call is split in two.
+
+**Without it:** the config must use `satisfies` (an annotation like `const config: TypedFormConfig<…>` widens every field's `kind` to the union of all kinds and loses every per-kind type), and the third type argument must be written:
+
+```ts
+const config = { adapters, fields: { … } } satisfies TypedFormConfig<Registration, DomElements, FieldsConfig<Registration>>;
+const form = new TypedForm<Registration, DomElements, typeof config.fields>(config);
+```
+
+Both forms type-check today (`registrationForm` and `registrationForm2` in the walkthrough).
+
+**Not recommended:** a default `Fields = FieldsConfig<Payload>`. It makes `new TypedForm<Registration, DomElements>(config)` compile, but with the widened types and no error.
+
+**Alternatives:**
+- a. Keep `createTypedForm` (one call, no `satisfies` needed).
+- b. Remove it; apps write `satisfies` + `typeof config.fields`.
+- c. Keep both.
+
+**Your decision:** (2026-12-21) Keep `createTypedForm`, in the form described in #1.
+
+---
+
+## 9. Remove `dependsOn` from custom rules
+
+**Raised by you** in `docs/usage-walkthrough.ts` (on `confirmPassword`): `validate` already destructures the fields it needs.
+
+**Why it exists:** the form can't see what `validate` destructures without running it. `dependsOn` tells it which custom rules to re-run when another field changes.
+
+**Alternatives:**
+- a. Keep `dependsOn` (explicit; also lets the compiler reject a field that depends on itself).
+- b. Remove it, and re-run every custom rule after any change. Simple, but each change also calls `toPayload` on every field to build the values the rules receive.
+- c. Remove it, and record which values each rule reads: the form passes the dependencies through a proxy that notes every key `validate` reads (like Vue's computed values). Precise and cheap, but more hidden behaviour.
+
+With b or c, the "a field can't depend on itself" check in the walkthrough's Part E goes away.
+
+**Your decision:** (2026-12-21) Remove it and re-run every custom rule after any value change (b). The form caches each control's payload value, so `toPayload` isn't called again for unchanged fields. A rule still can't read its own field from the dependencies, because their type excludes it.

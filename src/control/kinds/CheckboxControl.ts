@@ -1,16 +1,27 @@
 import { FormControl } from "../FormControl";
-import type { ValidatorInput } from "../../validation/ValidatorInput";
-import type { HeldFor, RulesFor, ValidationRulesFor } from "../../kind/types";
+import type { ElementKind } from "../../element/types";
+import type { ControlValueFor } from "../../kind/types";
+import type { ValidationContext } from "../../validation/types";
+import { BooleanValidations } from "../../validation/sets/BooleanValidations";
 
 /**
- * Control for A single checkbox (a boolean toggle). Reads `checked`.
+ * Control for a single checkbox (a boolean toggle). Its value is the
+ * snapshot's `checked`.
  */
-export class CheckboxControl extends FormControl<"input:checkbox"> {
-  protected toValidatorInput(_held: HeldFor<"input:checkbox">): ValidatorInput {
-    throw new Error("Not implemented");
+export class CheckboxControl extends FormControl<ElementKind.Checkbox> {
+  get value(): ControlValueFor<ElementKind.Checkbox> {
+    return this.held.snapshot.checked;
   }
 
-  protected normalizeRules(_rules: RulesFor<"input:checkbox">): ValidationRulesFor<"input:checkbox"> {
-    throw new Error("Not implemented");
+  setValue(value: ControlValueFor<ElementKind.Checkbox>): this {
+    return this.withHeld(this.held.with({ checked: value }));
+  }
+
+  get validators() {
+    return new BooleanValidations(this.rules);
+  }
+
+  protected get context(): ValidationContext {
+    return { disabled: this.held.snapshot.disabled };
   }
 }
