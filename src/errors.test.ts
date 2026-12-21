@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { ElementKind } from "./element/types";
+import {
+  FormModelError,
+  FormModelErrorCode,
+  InvalidPatternError,
+  KindMismatchError,
+  UnexpectedDisabledError,
+} from "./errors";
+
+describe("library errors", () => {
+  it.each([
+    [new InvalidPatternError("[0-9"), InvalidPatternError, FormModelErrorCode.InvalidPattern],
+    [new KindMismatchError("email", ElementKind.Email, 'type="text"'), KindMismatchError, FormModelErrorCode.KindMismatch],
+    [new UnexpectedDisabledError("age"), UnexpectedDisabledError, FormModelErrorCode.UnexpectedDisabled],
+  ])("%s can be caught by its class, by the base class, or by its code", (error, ErrorClass, code) => {
+    expect(error).toBeInstanceOf(ErrorClass);
+    expect(error).toBeInstanceOf(FormModelError);
+    expect(error).toBeInstanceOf(Error);
+    expect(error.code).toBe(code);
+    expect(error.name).toBe(ErrorClass.name);
+  });
+
+  it("InvalidPatternError says which pattern is wrong", () => {
+    const error = new InvalidPatternError("[0-9");
+    expect(error.pattern).toBe("[0-9");
+    expect(error.message).toContain("[0-9");
+  });
+
+  it("KindMismatchError says which field, what it declares and what it received", () => {
+    const error = new KindMismatchError("email", ElementKind.Email, 'type="text"');
+    expect(error).toMatchObject({ field: "email", kind: ElementKind.Email, received: 'type="text"' });
+    expect(error.message).toBe('The field "email" is declared as "input:email", but its element has type="text".');
+  });
+
+  it("UnexpectedDisabledError says which field", () => {
+    const error = new UnexpectedDisabledError("age");
+    expect(error.field).toBe("age");
+    expect(error.message).toContain('"age"');
+  });
+});

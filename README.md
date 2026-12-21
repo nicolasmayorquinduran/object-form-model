@@ -149,7 +149,7 @@ Each field declares its `kind` with the exported `ElementKind` enum (plain strin
 | `RadioGroup` | input (one per option) | options | `SingleOptionValidations` |
 | `CheckboxGroup` | input (one per option) | options | `MultipleOptionValidations` |
 
-If a snapshot's `type` (or a select's `multiple`) doesn't match the declared kind, `updateField` throws.
+If a snapshot's `type` (or a select's `multiple`) doesn't match the declared kind, `updateField` throws a `KindMismatchError`.
 
 ### Field config
 
@@ -223,7 +223,7 @@ A radio or checkbox group is several `<input>`s that share a `name`, like the br
 
 - Options are **matched by `value`**. An unknown value adds an option.
 - A **radio group** keeps a single option checked: when an option arrives checked, the others become unchecked (the browser fires no event on the radio that gets unchecked).
-- When an option unmounts, the framework calls **`removeElement(field, element)`**.
+- When an option unmounts, the framework calls **`removeElement(field, element)`**. If that option was checked, its value goes away with it.
 - `focusElement` goes to the checked option, or else to the first enabled one.
 - Disabled options are left out of `available`. The group is disabled when every option is.
 
@@ -290,7 +290,7 @@ Results combine with the precedence **`Invalid > Valid > NotApplicable > Undefin
 
 ### Browser semantics
 
-1. **Disabled** fields aren't validated (`NotApplicable`), don't block the form, and are `undefined` in the payload. A field can only be disabled if it declares `canDisable: true`, which compiles only when its payload type accepts `undefined`. Otherwise `updateField` throws.
+1. **Disabled** fields aren't validated (`NotApplicable`), don't block the form, and are `undefined` in the payload. A field can only be disabled if it declares `canDisable: true`, which compiles only when its payload type accepts `undefined`. Otherwise `updateField` throws an `UnexpectedDisabledError`.
 2. **`required` is always evaluated.**
 3. **Empty optional fields pass.** When a field is empty, every rule except `required` is `NotApplicable`, built-in checks included.
 4. **Unreadable input reports only `type`.** With `badInput` (the user typed `1e` in a number field), `required` passes, `type` fails, and every other rule is `NotApplicable`.
@@ -429,6 +429,28 @@ Async custom rules and form-level rules are out of scope for v1. A form-level ru
 
 ---
 
+## Errors
+
+The library throws only for mistakes in the app or in the framework integration. What the user types never throws: it's reported in `validationState`. Every error extends `FormModelError` and has a `code` from the `FormModelErrorCode` enum, so you can catch one error by its class or all of them by the base class.
+
+| Error | Thrown when | Data |
+|---|---|---|
+| `InvalidPatternError` | a `pattern` rule isn't a valid regular expression | `pattern` |
+| `KindMismatchError` | the element isn't of the kind its field declares | `field`, `kind`, `received` |
+| `UnexpectedDisabledError` | an element is disabled, but its field doesn't declare `canDisable: true` | `field` |
+
+```ts
+try {
+  form.updateField("email", element);
+} catch (error) {
+  if (error instanceof KindMismatchError) console.error(error.field, error.received);
+  else if (error instanceof FormModelError) report(error.code);
+  else throw error;
+}
+```
+
+---
+
 ## Writing a framework integration
 
 A framework package supplies a reader per tag, then calls the form from its event handlers.
@@ -470,6 +492,7 @@ The integration is responsible for:
 
 ```
 src/
+  errors.ts              # FormModelError, its subclasses and FormModelErrorCode
   validation/            # Pure validation logic, no DOM
     types.ts             # ValidationResultEnum, RuleConfig, MessageRule, ValidationContext, ErrorState, …
     ValidationStrategy.ts   # ValidationStrategy, BuiltInValidationStrategy, StrategiesFor

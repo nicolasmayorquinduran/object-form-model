@@ -1,0 +1,51 @@
+import type { ElementKind } from "./element/types";
+
+/** Identifies each error the library throws. Stable: safe to log, or to compare with. */
+export enum FormModelErrorCode {
+  InvalidPattern = "InvalidPattern",
+  KindMismatch = "KindMismatch",
+  UnexpectedDisabled = "UnexpectedDisabled",
+}
+
+/**
+ * Base of every error the library throws. They are all mistakes in the app or in the framework
+ * integration. What the user types never throws: it is reported in `validationState`.
+ */
+export abstract class FormModelError extends Error {
+  abstract readonly code: FormModelErrorCode;
+}
+
+/** A `pattern` rule is not a valid regular expression. */
+export class InvalidPatternError extends FormModelError {
+  override readonly name = "InvalidPatternError";
+  readonly code = FormModelErrorCode.InvalidPattern;
+
+  constructor(readonly pattern: string) {
+    super(`The pattern "${pattern}" is not a valid regular expression.`);
+  }
+}
+
+/** The element given for a field is not of the kind that the field declares. */
+export class KindMismatchError extends FormModelError {
+  override readonly name = "KindMismatchError";
+  readonly code = FormModelErrorCode.KindMismatch;
+
+  constructor(
+    readonly field: string,
+    readonly kind: ElementKind,
+    /** What the element was, for example `type="text"`. */
+    readonly received: string,
+  ) {
+    super(`The field "${field}" is declared as "${kind}", but its element has ${received}.`);
+  }
+}
+
+/** An element arrived disabled, but its field does not declare `canDisable: true`. */
+export class UnexpectedDisabledError extends FormModelError {
+  override readonly name = "UnexpectedDisabledError";
+  readonly code = FormModelErrorCode.UnexpectedDisabled;
+
+  constructor(readonly field: string) {
+    super(`The element of "${field}" is disabled, but the field does not declare "canDisable: true".`);
+  }
+}

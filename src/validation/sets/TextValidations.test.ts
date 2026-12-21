@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { InvalidPatternError } from "../../errors";
 import { ValidationResultEnum, type ValidationContext } from "../types";
 import { TextValidations, type TextRules } from "./TextValidations";
 
@@ -102,6 +103,11 @@ describe("TextValidations", () => {
 
     it("supports Unicode classes, as the browser does", () => {
       expect(check("\\p{L}+", "ñandú")).toBe(Valid);
+    });
+
+    it.each(["", "123"])("throws InvalidPatternError when it is not a regular expression, even for %j", (value) => {
+      expect(() => check("[0-9", value)).toThrow(InvalidPatternError);
+      expect(() => check("[0-9", value)).toThrow(expect.objectContaining({ pattern: "[0-9" }));
     });
   });
 
