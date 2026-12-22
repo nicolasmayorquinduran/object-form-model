@@ -27,7 +27,7 @@ export interface ControlState<Kind extends ElementKind> {
   readonly initialValue: ControlValueFor<Kind> | undefined;
   readonly isTouched: boolean;
   readonly isFocused: boolean;
-  /** Payload values of every other field, for the custom rules. */
+  /** Current value of every other field, for the custom rules. */
   readonly dependencies: Readonly<Record<string, unknown>>;
 }
 

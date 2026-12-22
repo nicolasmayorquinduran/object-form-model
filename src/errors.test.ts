@@ -8,6 +8,9 @@ import {
   InvalidPatternError,
   InvalidStepError,
   KindMismatchError,
+  PayloadError,
+  ToPayloadError,
+  type PayloadErrorReason,
 } from "./errors";
 
 describe("library errors", () => {
@@ -17,6 +20,8 @@ describe("library errors", () => {
     [new InvalidPatternError("[0-9"), InvalidPatternError, FormModelErrorCode.InvalidPattern],
     [new InvalidStepError(0), InvalidStepError, FormModelErrorCode.InvalidStep],
     [new KindMismatchError("email", ElementKind.Email, 'type="text"'), KindMismatchError, FormModelErrorCode.KindMismatch],
+    [new PayloadError([{ field: "age", rule: "required" }]), PayloadError, FormModelErrorCode.InvalidPayload],
+    [new ToPayloadError("age is empty"), ToPayloadError, FormModelErrorCode.ToPayload],
   ])("%s can be caught by its class, by the base class, or by its code", (error, ErrorClass, code) => {
     expect(error).toBeInstanceOf(ErrorClass);
     expect(error).toBeInstanceOf(FormModelError);
@@ -53,5 +58,27 @@ describe("library errors", () => {
     const error = new KindMismatchError("email", ElementKind.Email, 'type="text"');
     expect(error).toMatchObject({ field: "email", kind: ElementKind.Email, received: 'type="text"' });
     expect(error.message).toBe('The field "email" is declared as "input:email", but its element has type="text".');
+  });
+
+  it("ToPayloadError keeps the message that the app gives", () => {
+    expect(new ToPayloadError("age is empty").message).toBe("age is empty");
+  });
+
+  it("PayloadError has every reason, and its message explains them", () => {
+    const reasons: readonly PayloadErrorReason[] = [
+      { field: "email", rule: "required", message: "Tell us your email" },
+      { field: "password", rule: "minLength" },
+      { field: "guests", key: "guest-2", rule: "type", message: "Invalid email" },
+      { field: "age", rule: "toPayload", message: "age is empty" },
+    ];
+    const error = new PayloadError(reasons);
+    expect(error.reasons).toEqual(reasons);
+    expect(error.message).toBe(
+      "The payload cannot be created. " +
+        '"email" fails "required" (Tell us your email); ' +
+        '"password" fails "minLength"; ' +
+        '"guests" item "guest-2" fails "type" (Invalid email); ' +
+        '"age" fails "toPayload" (age is empty)',
+    );
   });
 });

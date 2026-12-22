@@ -1,4 +1,5 @@
 import type { ElementKind } from "./element/types";
+import type { ItemKey } from "./validation/types";
 
 /** Identifies each error the library throws. Stable: safe to log, or to compare with. */
 export enum FormModelErrorCode {
@@ -6,12 +7,15 @@ export enum FormModelErrorCode {
   InvalidLimit = "InvalidLimit",
   InvalidPattern = "InvalidPattern",
   InvalidStep = "InvalidStep",
+  InvalidPayload = "InvalidPayload",
   KindMismatch = "KindMismatch",
+  ToPayload = "ToPayload",
 }
 
 /**
- * Base of every error the library throws. They are all mistakes in the app or in the framework
- * integration. What the user types never throws: it is reported in `validationState`.
+ * Base of every error of the library. The ones it throws are mistakes in the app or in the framework
+ * integration. What the user types never throws: it is reported in `validationState`, and `getPayload`
+ * returns it in a `PayloadError`.
  */
 export abstract class FormModelError extends Error {
   abstract readonly code: FormModelErrorCode;
@@ -70,4 +74,36 @@ export class KindMismatchError extends FormModelError {
   ) {
     super(`The field "${field}" is declared as "${kind}", but its element has ${received}.`);
   }
+}
+
+/** Thrown by the app inside `toPayload`, when the value cannot be converted. The form reports it in a `PayloadError`. */
+export class ToPayloadError extends FormModelError {
+  override readonly name = "ToPayloadError";
+  readonly code = FormModelErrorCode.ToPayload;
+}
+
+/** One reason why the payload cannot be created. */
+export interface PayloadErrorReason {
+  readonly field: string;
+  /** The item, when the reason is about one item of an array field. */
+  readonly key?: ItemKey;
+  /** The rule that fails (`required`, `minLength`…), the name of a custom rule, or `toPayload`. */
+  readonly rule: string;
+  /** The message of the rule, or of the `ToPayloadError`. */
+  readonly message?: string;
+}
+
+/** Why the payload cannot be created. `getPayload` returns it, and never throws it. */
+export class PayloadError extends FormModelError {
+  override readonly name = "PayloadError";
+  readonly code = FormModelErrorCode.InvalidPayload;
+
+  constructor(readonly reasons: readonly PayloadErrorReason[]) {
+    super(`The payload cannot be created. ${reasons.map(describeReason).join("; ")}`);
+  }
+}
+
+function describeReason({ field, key, rule, message }: PayloadErrorReason): string {
+  const item = key === undefined ? "" : ` item "${key}"`;
+  return `"${field}"${item} fails "${rule}"${message === undefined ? "" : ` (${message})`}`;
 }

@@ -1,4 +1,6 @@
-import type { ElementsByTag } from "../element/adapter";
+import type { ElementKind } from "../element/types";
+import type { ElementsByTag, FrameworkAdapters } from "../element/adapter";
+import type { PayloadError } from "../errors";
 import type { ItemKey, ValidationResultEnum } from "../validation/types";
 import type {
   ArrayFieldOf,
@@ -6,11 +8,13 @@ import type {
   ElementFor,
   FieldValueOf,
   FieldValues,
-  FieldsConfig,
+  FieldConfigOf,
+  FieldShapes,
   FocusInvalidResult,
   ItemKeyArg,
   PartialPayload,
   RemovedElementArg,
+  ShapesOf,
   TypedFormConfig,
 } from "./types";
 
@@ -23,15 +27,15 @@ import type {
  *
  * No field is ever excluded: a required field is always validated, and an optional field is
  * validated once it has a value. A disabled field is not validated, but keeps its value in the payload.
- * After any value change, every custom rule re-runs with the other fields' payload values. The form
- * caches each control's payload value, so `toPayload` is not called again for unchanged fields.
+ * After any value change, every custom rule re-runs with the other fields' current values. Validation
+ * never uses the payload: only `getPayload` and `getPartialPayload` call `toPayload`.
  *
- * Create it with `createTypedForm`, which infers `Elements` and `Fields`.
+ * Create it with `createTypedForm`, which infers `Elements` and `Shapes`.
  */
-export class TypedForm<Payload, Elements extends ElementsByTag, Fields extends FieldsConfig<Payload>> {
+export class TypedForm<Payload, Elements extends ElementsByTag, Shapes extends FieldShapes<Payload>> {
   constructor(
-    private readonly config: TypedFormConfig<Payload, Elements, Fields>,
-    private readonly controlsState?: ControlsOf<Payload, Fields>,
+    private readonly config: TypedFormConfig<Payload, Elements, Shapes>,
+    private readonly controlsState?: ControlsOf<Payload, Shapes>,
   ) {}
 
   // ---- Derived state
@@ -49,16 +53,19 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Fields extends F
     throw new Error("Not implemented");
   }
 
-  get controls(): ControlsOf<Payload, Fields> {
+  get controls(): ControlsOf<Payload, Shapes> {
     throw new Error("Not implemented");
   }
 
-  /** `toPayload(control.value)` for every field. `undefined` only when `result` is `Invalid`. */
-  getPayload(): Payload | undefined {
+  /**
+   * The complete payload, or a `PayloadError` (returned, not thrown) with every reason why it cannot be
+   * created: the rules that fail, such as `required`, and the values that `toPayload` could not convert.
+   */
+  getPayload(): Payload | PayloadError {
     throw new Error("Not implemented");
   }
 
-  /** Always an object: invalid fields are `undefined`. */
+  /** Always an object: fields that are invalid, or that `toPayload` could not convert, are `undefined`. */
   getPartialPayload(): PartialPayload<Payload> {
     throw new Error("Not implemented");
   }
@@ -68,8 +75,8 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Fields extends F
   /** Adapts the element with the reader for its kind's tag, then updates that field's control. */
   updateField<K extends keyof Payload>(
     _field: K,
-    _element: ElementFor<Payload, Elements, Fields, K>,
-    ..._key: ItemKeyArg<Fields[K]>
+    _element: ElementFor<Payload, Elements, Shapes, K>,
+    ..._key: ItemKeyArg<Shapes[K]>
   ): this {
     throw new Error("Not implemented");
   }
@@ -80,34 +87,34 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Fields extends F
    */
   removeElement<K extends keyof Payload>(
     _field: K,
-    ..._target: RemovedElementArg<Fields[K], ElementFor<Payload, Elements, Fields, K>>
+    ..._target: RemovedElementArg<Shapes[K], ElementFor<Payload, Elements, Shapes, K>>
   ): this {
     throw new Error("Not implemented");
   }
 
   /** Adds an item at the end of an array field. Without `value`, the item starts empty. */
-  addItem<K extends ArrayFieldOf<Payload, Fields>>(
+  addItem<K extends ArrayFieldOf<Payload, Shapes>>(
     _field: K,
     _key: ItemKey,
-    _value?: FieldValueOf<Fields[K]> extends readonly { readonly value: infer Value }[] ? Value : never,
+    _value?: FieldValueOf<Shapes[K]> extends readonly { readonly value: infer Value }[] ? Value : never,
   ): this {
     throw new Error("Not implemented");
   }
 
   /** Deletes an item of an array field. Unmounting its element does not. */
-  removeItem<K extends ArrayFieldOf<Payload, Fields>>(_field: K, _key: ItemKey): this {
+  removeItem<K extends ArrayFieldOf<Payload, Shapes>>(_field: K, _key: ItemKey): this {
     throw new Error("Not implemented");
   }
 
-  markFocused<K extends keyof Payload>(_field: K, ..._key: ItemKeyArg<Fields[K]>): this {
+  markFocused<K extends keyof Payload>(_field: K, ..._key: ItemKeyArg<Shapes[K]>): this {
     throw new Error("Not implemented");
   }
 
-  markBlurred<K extends keyof Payload>(_field: K, ..._key: ItemKeyArg<Fields[K]>): this {
+  markBlurred<K extends keyof Payload>(_field: K, ..._key: ItemKeyArg<Shapes[K]>): this {
     throw new Error("Not implemented");
   }
 
-  markTouched<K extends keyof Payload>(_field: K, ..._key: ItemKeyArg<Fields[K]>): this {
+  markTouched<K extends keyof Payload>(_field: K, ..._key: ItemKeyArg<Shapes[K]>): this {
     throw new Error("Not implemented");
   }
 
@@ -115,11 +122,11 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Fields extends F
     throw new Error("Not implemented");
   }
 
-  setValue(_values: FieldValues<Payload, Fields>): this {
+  setValue(_values: FieldValues<Payload, Shapes>): this {
     throw new Error("Not implemented");
   }
 
-  patchValue(_values: FieldValues<Payload, Fields>): this {
+  patchValue(_values: FieldValues<Payload, Shapes>): this {
     throw new Error("Not implemented");
   }
 
@@ -145,18 +152,24 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Fields extends F
 }
 
 /**
- * You give `Payload`; TypeScript infers `Elements` and the exact `fields`, so every field keeps its
- * kind. TypeScript can't infer some type arguments while others are given in the same call, hence
- * the extra `()`.
+ * You give `Payload`; TypeScript infers `Elements` and the kind of every field. TypeScript can't infer
+ * some type arguments while others are given in the same call, hence the extra `()`.
  *
  * To declare `fields` separately, use `satisfies FieldsConfig<Payload>`: a type annotation would
- * lose each field's kind.
+ * lose each field's kind. Custom rules declared that way do not know the kind of the other fields.
  */
 export function createTypedForm<Payload>() {
-  return <Elements extends ElementsByTag, const Fields extends FieldsConfig<Payload>>(
-    // Without the second part, a field that is not in `Payload` (a typo, for example) would compile.
-    config: TypedFormConfig<Payload, Elements, Fields> & {
-      readonly fields: { readonly [K in Exclude<keyof Fields, keyof Payload>]: never };
-    },
-  ): TypedForm<Payload, Elements, Fields> => new TypedForm<Payload, Elements, Fields>(config);
+  return <
+    Elements extends ElementsByTag,
+    Kinds extends { readonly [K in keyof Payload]-?: ElementKind },
+    Arrays extends { readonly [K in keyof Kinds]?: unknown },
+    // `kind` and `array` are inferred one by one, before TypeScript looks at the functions. That is how a
+    // custom rule can know the type of every other field's value.
+  >(config: {
+    readonly adapters: FrameworkAdapters<Elements>;
+    readonly fields: { readonly [K in keyof Kinds]: { readonly kind: Kinds[K] } } & {
+      readonly [K in keyof Arrays]: { readonly array?: Arrays[K] };
+    } & { readonly [K in keyof Payload]-?: FieldConfigOf<Payload, K, ShapesOf<Payload, Kinds, Arrays>> };
+  }): TypedForm<Payload, Elements, ShapesOf<Payload, Kinds, Arrays>> =>
+    new TypedForm(config as TypedFormConfig<Payload, Elements, ShapesOf<Payload, Kinds, Arrays>>);
 }

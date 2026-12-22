@@ -33,7 +33,7 @@ export abstract class FormControl<Kind extends ElementKind> {
 
   // ---- Defined per kind by subclasses
 
-  /** The current value: what `setValue` accepts, `toPayload` and custom rules receive. */
+  /** The current value: what `setValue` accepts, and what `toPayload` and custom rules receive. */
   abstract get value(): ControlValueFor<Kind>;
 
   /** New current value. Never changes `initialValue`. */
@@ -155,7 +155,10 @@ export abstract class FormControl<Kind extends ElementKind> {
     throw new Error("Not implemented");
   }
 
-  /** New payload values of the other fields, for the custom rules. Same instance when they are shallow-equal, or without custom rules. */
+  /**
+   * New values of the other fields, for the custom rules. Same instance when every value is the same (two
+   * lists with the same items are), or without custom rules.
+   */
   withDependencies(_values: Readonly<Record<string, unknown>>): this {
     throw new Error("Not implemented");
   }

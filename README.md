@@ -114,17 +114,47 @@ const form = createTypedForm<User>()({
 // In an event handler
 const next = form.updateField("age", inputElement); // a new form; `form` is unchanged
 next.controls.age.validationState.result;           // ValidationResultEnum
-next.getPayload();                                  // User | undefined
+next.getPayload();                                  // User | PayloadError
 ```
 
 You give `createTypedForm` the payload type; the element types and each field's `kind` are inferred from the config. TypeScript can't infer some type arguments while others are given in the same call, hence the extra `()`. Each field's `kind` then narrows its `rules`, `value`, `setValue` values and `updateField` element type.
 
-To declare the fields separately, use `satisfies`. A type annotation (`const fields: FieldsConfig<User> = …`) compiles, but loses each field's kind:
+#### Declaring the fields separately
+
+Declare the fields inside `createTypedForm` whenever you can: it's the only way for a custom rule to know the exact type of the **other** fields' values.
+
+To keep them in their own constant or file, use `satisfies`:
 
 ```ts
-const fields = { /* … */ } satisfies FieldsConfig<User>;
-const form = createTypedForm<User>()({ adapters: reactAdapters, fields });
+const fields = {
+  age: { kind: ElementKind.Number, toPayload: (age) => age },
+  license: {
+    kind: ElementKind.Text,
+    toPayload: (license) => license,
+    customRules: [{
+      name: "requiredForAdults",
+      validate: (license, { age }) => {
+        // `age < 18` alone doesn't compile here: check the type first
+        if (typeof age !== "number" || !(age >= 18)) return ValidationResultEnum.NotApplicable;
+        return license !== "" ? ValidationResultEnum.Valid : ValidationResultEnum.Invalid;
+      },
+    }],
+  },
+} satisfies FieldsConfig<Driver>; // interface Driver { age: number; license: string }
+
+const form = createTypedForm<Driver>()({ adapters: reactAdapters, fields });
 ```
+
+`FieldsConfig<Driver>` only knows the names of the fields, not the kind you chose for each one. What changes is only what TypeScript knows inside a custom rule:
+
+| | Inside `createTypedForm` | Separately, with `satisfies` |
+|---|---|---|
+| The rule's own value (`license`) | exact type | exact type |
+| The other fields' values (`age`) | exact type: `number` | the value of any kind: `string \| number \| boolean \| …` |
+| The form's controls, `setValue`, `updateField` | exact types | exact types |
+| At runtime | the same | the same |
+
+Don't use a type annotation (`const fields: FieldsConfig<User> = …`): the form would lose the kind of every field.
 
 ---
 
@@ -273,7 +303,7 @@ The immutable state of one field. It doesn't know about `Payload`.
 | `removeElement(adapter?)` | the element unmounted: a radio group drops that option, other kinds keep their value |
 | `setValue(value)` / `patchValue(value)` / `reset()` | see [Values](#values) |
 | `markFocused()` / `markBlurred()` / `markTouched()` | interaction state changes (`markBlurred` also touches the field) |
-| `withDependencies(values)` | new payload values of the other fields, for the custom rules (called by the form) |
+| `withDependencies(values)` | new values of the other fields, for the custom rules (called by the form) |
 | `focusElement(options?)` | command; returns `false` when there is no element to focus |
 
 ### `TypedForm`
@@ -283,8 +313,8 @@ The immutable state of one field. It doesn't know about `Payload`.
 | `result` | `ValidationResultEnum` combining every field |
 | `isTouched`, `hasChanged` | `true` when at least one field is |
 | `controls` | one control per field, typed by its kind (a `FormArrayControl` for array fields) |
-| `getPayload()` | the complete `Payload`; `undefined` only when `result` is `Invalid` |
-| `getPartialPayload()` | always an object; invalid fields are `undefined` |
+| `getPayload()` | the complete `Payload`, or a [`PayloadError`](#payload) with the reasons |
+| `getPartialPayload()` | always an object; fields that are invalid, or that `toPayload` couldn't convert, are `undefined` |
 | `updateField(field, element)` | reads the element with its tag's adapter and updates that control |
 | `removeElement(field, element?)` | the framework unmounted an element |
 | `addItem(field, key, value?)` / `removeItem(field, key)` | only for [array fields](#array-fields) |
@@ -304,7 +334,31 @@ if (focused === undefined && skipped.length > 0) openSectionOf(skipped[0]);
 
 A field counts as not rendered when the framework called `removeElement` or never gave it an element. The library can't tell when an element is mounted but hidden with CSS.
 
-Submitting is out of scope: the app or framework sends `getPayload()` however it wants.
+#### Payload
+
+Validation only uses the fields' values. The payload is created when you ask for it: `getPayload()` checks every field, and calls `toPayload` for the valid and the disabled ones. If any field fails, it **returns** a `PayloadError` with all the reasons, so TypeScript makes you check it:
+
+```ts
+const payload = form.getPayload(); // User | PayloadError
+if (payload instanceof PayloadError) {
+  payload.reasons; // [{ field: "email", rule: "required", message: "Tell us your email" }]
+} else {
+  send(payload);
+}
+```
+
+Each reason has the `field`, the `rule` that fails (or the custom rule's name) and its `message`. Reasons about one item of an array field also have its `key`.
+
+A field can pass its rules and still have no value for the payload: an optional number that is empty is `NaN`, and a disabled field isn't validated. For those cases, throw a `ToPayloadError` in `toPayload`. It becomes one more reason, with `rule: "toPayload"`. Any other error is treated as a bug and isn't caught.
+
+```ts
+toPayload: (age) => {
+  if (Number.isNaN(age)) throw new ToPayloadError("age is empty");
+  return age;
+},
+```
+
+Submitting is out of scope: the app or framework sends the payload however it wants.
 
 ---
 
@@ -424,18 +478,18 @@ It validates a `ReadonlyMap<ItemKey, unknown>`, so no key is repeated: the selec
 ### Custom and cross-field rules
 
 ```ts
-interface CustomRule<Payload, K, Kind> {
+interface CustomRule<Payload, K, Kind, Shapes> {
   name: string;                                  // key in the control's customErrors
-  validate(value: ControlValueFor<Kind>, others: Omit<Payload, K>): ValidationResultEnum;
+  validate(value: ControlValueFor<Kind>, others: OtherValues<Shapes, K>): ValidationResultEnum;
   message?: string;
 }
 ```
 
 - They return the enum, so a rule can say "doesn't apply right now" (`NotApplicable`).
 - They **run even when the field is empty**, which makes conditionally required fields possible. They're `NotApplicable` when the field is disabled.
-- They receive the payload value (`toPayload(value)`) of every other field, **even when that field is invalid or disabled**.
+- They receive the current value of every other field, typed by its kind (only when the fields are [declared inside `createTypedForm`](#declaring-the-fields-separately)), **even when that field is invalid or disabled**. It's the value before `toPayload`: an empty number is `NaN`, and an empty text is `""`.
 - Their results go into `customErrors`, with `type: "customError"` (the browser's `ValidityState` key for custom checks).
-- Every custom rule **re-runs after any value change** in the form. The form caches each field's payload value, so `toPayload` isn't called again for fields that didn't change. Cycles are safe: rules receive values, not validation results.
+- Every custom rule **re-runs after any value change** in the form. Cycles are safe: rules receive values, not validation results.
 
 A conditionally required field:
 
@@ -458,7 +512,7 @@ Async custom rules and form-level rules are out of scope for v1. A form-level ru
 
 ## Errors
 
-The library throws only for mistakes in the app or in the framework integration. What the user types never throws: it's reported in `validationState`. Every error extends `FormModelError` and has a `code` from the `FormModelErrorCode` enum, so you can catch one error by its class or all of them by the base class.
+The library throws only for mistakes in the app or in the framework integration. What the user types never throws: it's reported in `validationState`, and `getPayload()` returns it in a `PayloadError`. Every error extends `FormModelError` and has a `code` from the `FormModelErrorCode` enum, so you can catch one error by its class or all of them by the base class.
 
 | Error | Thrown when | Data |
 |---|---|---|
@@ -467,6 +521,8 @@ The library throws only for mistakes in the app or in the framework integration.
 | `InvalidPatternError` | a `pattern` rule isn't a valid regular expression | `pattern` |
 | `InvalidStepError` | a `step` rule isn't a finite number greater than 0 | `step` |
 | `KindMismatchError` | the element isn't of the kind its field declares | `field`, `kind`, `received` |
+| `PayloadError` | never thrown: `getPayload()` returns it when the payload can't be created | `reasons` |
+| `ToPayloadError` | your `toPayload` throws it when it can't convert a value | the message |
 
 ```ts
 try {
