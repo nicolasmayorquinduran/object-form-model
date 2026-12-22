@@ -27,7 +27,6 @@ import type { NumberRules } from "../validation/sets/NumberValidations";
 import type { TimeRules } from "../validation/sets/TimeValidations";
 import type { BooleanRules } from "../validation/sets/BooleanValidations";
 import type { FileRules } from "../validation/sets/FileValidations";
-import type { ColorRules } from "../validation/sets/ColorValidations";
 import type { SingleOptionRules } from "../validation/sets/SingleOptionValidations";
 import type { MultipleOptionRules } from "../validation/sets/MultipleOptionValidations";
 
@@ -52,7 +51,7 @@ export const kinds = {
   [ElementKind.DatetimeLocal]: { tag: "input", control: TimeControl, types: {} as TextConfig<TimeRules> },
   [ElementKind.Month]: { tag: "input", control: TimeControl, types: {} as TextConfig<TimeRules> },
   [ElementKind.Week]: { tag: "input", control: TimeControl, types: {} as TextConfig<TimeRules> },
-  [ElementKind.Color]: { tag: "input", control: ColorControl, types: {} as TextConfig<ColorRules> },
+  [ElementKind.Color]: { tag: "input", control: ColorControl, types: {} as TextConfig<SpecificPatternRules> },
   [ElementKind.Checkbox]: { tag: "input", control: CheckboxControl, types: {} as BooleanConfig<BooleanRules> },
   [ElementKind.File]: { tag: "input", control: FileControl, types: {} as FilesConfig<FileRules> },
   [ElementKind.Select]: { tag: "select", control: SelectControl, types: {} as TextConfig<SingleOptionRules> },

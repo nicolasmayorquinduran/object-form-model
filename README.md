@@ -138,10 +138,9 @@ Each field declares its `kind` with the exported `ElementKind` enum (plain strin
 | Kind | Tag read | Value family | Validation set |
 |---|---|---|---|
 | `Text`, `Search`, `Password`, `Hidden`, `Tel`, `Textarea` | input / textarea | value | `TextValidations` |
-| `Email`, `Url` | input | value | `EmailValidations`, `UrlValidations` |
+| `Email`, `Url`, `Color` | input | value | `EmailValidations`, `UrlValidations`, `ColorValidations` |
 | `Number`, `Range` | input | value | `NumberValidations` |
 | `Date`, `Time`, `DatetimeLocal`, `Month`, `Week` | input | value | `TimeValidations` |
-| `Color` | input | value | `ColorValidations` |
 | `Checkbox` (single) | input | checked | `BooleanValidations` |
 | `File` | input | files | `FileValidations` |
 | `Select` | select | options | `SingleOptionValidations` |
@@ -331,9 +330,9 @@ The element kind implies these checks, as in the browser. They always run (unles
 | `minLength` / `maxLength` | the value's length is within the bound |
 | `pattern` | the whole value matches |
 
-#### `EmailValidations`, `UrlValidations`
+#### `EmailValidations`, `UrlValidations`, `ColorValidations`
 
-The text rules (including `pattern`, as in the browser) plus the built-in `type` check.
+The text rules plus the built-in `type` check. `type` always runs; a configured `pattern` is checked in addition to it. The browser ignores `pattern` on a color input, but this library checks it.
 
 #### `NumberValidations` — number, range
 
@@ -370,13 +369,6 @@ Limits are written as strings in the input's own HTML format (`"2024-01-31"`, `"
 | `required` | not empty |
 | `accept` | every file's MIME type or extension matches (same syntax as the HTML attribute; the browser only uses it to filter the file picker) |
 | `pattern` | every file name matches |
-
-#### `ColorValidations`
-
-| Rule | Valid when… |
-|---|---|
-| `required` | not empty |
-| `type` (built in) | `#rrggbb` |
 
 #### `SingleOptionValidations` — select, group:radio
 

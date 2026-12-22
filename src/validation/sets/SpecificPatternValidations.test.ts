@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { InvalidPatternError } from "../../errors";
 import { ValidationResultEnum, type ValidationContext } from "../types";
-import { EmailValidations, UrlValidations } from "./SpecificPatternValidations";
+import { ColorValidations, EmailValidations, UrlValidations } from "./SpecificPatternValidations";
 
 const { Valid, Invalid, NotApplicable } = ValidationResultEnum;
 
 const enabled: ValidationContext = { disabled: false };
 const disabled: ValidationContext = { disabled: true };
 
-// What email and url share. The text rules themselves are specified in TextValidations.test.ts.
+// What email, url and color share. The text rules themselves are specified in TextValidations.test.ts.
 describe.each([
   { name: "EmailValidations", Validations: EmailValidations, valid: "ada@example.com", invalid: "ada" },
   { name: "UrlValidations", Validations: UrlValidations, valid: "https://example.com", invalid: "example" },
+  { name: "ColorValidations", Validations: ColorValidations, valid: "#1e90ff", invalid: "red" },
 ])("$name", ({ Validations, valid, invalid }) => {
   it("checks `type` without any configuration", () => {
     expect(new Validations({}).validate(valid, enabled)).toEqual({
@@ -58,6 +59,13 @@ describe.each([
     expect(errorsState.maxLength?.result).toBe(Invalid);
     expect(errorsState.pattern?.result).toBe(Invalid);
     expect(errorsState.type?.result).toBe(Valid);
+  });
+
+  it("still checks `type` when the value matches the configured `pattern`", () => {
+    const { result, errorsState } = new Validations({ pattern: { parameter: ".*" } }).validate(invalid, enabled);
+    expect(result).toBe(Invalid);
+    expect(errorsState.pattern?.result).toBe(Valid);
+    expect(errorsState.type?.result).toBe(Invalid);
   });
 
   it("throws InvalidPatternError when `pattern` is not a regular expression", () => {
@@ -115,6 +123,26 @@ describe("UrlValidations: an absolute URL", () => {
     "//example.com",
     "https://",
     "https://exa mple.com",
+  ])("rejects %j", (value) => {
+    expect(check(value)).toBe(Invalid);
+  });
+});
+
+describe("ColorValidations: #rrggbb", () => {
+  const check = (value: string) => new ColorValidations({}).validate(value, enabled).result;
+
+  it.each(["#1e90ff", "#1E90FF", "#000000"])("accepts %j", (value) => {
+    expect(check(value)).toBe(Valid);
+  });
+
+  it.each([
+    "1e90ff", // no #
+    "#fff", // no short form
+    "#1e90ff80", // no transparency
+    "#1e90fg", // g is not a hexadecimal digit
+    "red",
+    "rgb(30, 144, 255)",
+    " #1e90ff ", // the library doesn't trim
   ])("rejects %j", (value) => {
     expect(check(value)).toBe(Invalid);
   });

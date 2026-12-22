@@ -2,7 +2,7 @@ import { FormControl } from "../FormControl";
 import type { ElementKind } from "../../element/types";
 import type { ControlValueFor } from "../../kind/types";
 import type { ValidationContext } from "../../validation/types";
-import { ColorValidations } from "../../validation/sets/ColorValidations";
+import { ColorValidations } from "../../validation/sets/SpecificPatternValidations";
 
 /**
  * Control for `<input type="color">`. Its value is the snapshot's `value`.

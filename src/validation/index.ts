@@ -7,6 +7,5 @@ export * from "./sets/NumberValidations";
 export * from "./sets/TimeValidations";
 export * from "./sets/BooleanValidations";
 export * from "./sets/FileValidations";
-export * from "./sets/ColorValidations";
 export * from "./sets/SingleOptionValidations";
 export * from "./sets/MultipleOptionValidations";
