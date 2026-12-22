@@ -4,21 +4,23 @@ import type { MultipleOptionRules } from "../validation/sets/MultipleOptionValid
 import type { ControlValueFor, RulesFor } from "../kind/types";
 
 /**
- * A custom rule as the control receives it. The control knows nothing about `Payload`:
- * the form wraps the typed `CustomRule` into this shape.
+ * A custom rule about the field's own value. It runs even when the field is empty, and it is
+ * `NotApplicable` when the field is disabled. A rule that depends on another field is set by a
+ * subscription, with `setCustomRule`.
  */
-export interface ControlCustomRule<Kind extends ElementKind> {
+export interface CustomRule<Kind extends ElementKind> {
+  /** Key of its entry in the control's `customErrors`. */
   readonly name: string;
-  validate(value: ControlValueFor<Kind>, dependencies: Readonly<Record<string, unknown>>): ValidationResultEnum;
+  validate(value: ControlValueFor<Kind>): ValidationResultEnum;
   readonly message?: string;
 }
 
-/** Everything a control needs that never changes between its copies. Built by the form. */
+/** What a control is created with, besides its rules. Built by the form. Only `setCustomRule` changes `customRules`. */
 export interface ControlInit<Kind extends ElementKind> {
   readonly kind: Kind;
   /** The payload key, used as the element's `name`. */
   readonly name: string;
-  readonly customRules: readonly ControlCustomRule<Kind>[];
+  readonly customRules: readonly CustomRule<Kind>[];
 }
 
 /** Everything that changes between copies of a control. */
@@ -27,8 +29,6 @@ export interface ControlState<Kind extends ElementKind> {
   readonly initialValue: ControlValueFor<Kind> | undefined;
   readonly isTouched: boolean;
   readonly isFocused: boolean;
-  /** Current value of every other field, for the custom rules. */
-  readonly dependencies: Readonly<Record<string, unknown>>;
 }
 
 /** The rules and identity of a field as plain data, for framework hooks to put on their elements. */
@@ -59,13 +59,14 @@ export interface ArrayItem<Kind extends ItemKind> {
 /** Rules about the list itself. They count the items that are neither empty nor disabled. */
 export type ArrayRules = Omit<MultipleOptionRules, "type">;
 
+/** A custom rule about the whole list of an array field. */
 export interface ArrayCustomRule<Kind extends ItemKind> {
   readonly name: string;
-  validate(value: readonly ArrayItem<Kind>[], dependencies: Readonly<Record<string, unknown>>): ValidationResultEnum;
+  validate(value: readonly ArrayItem<Kind>[]): ValidationResultEnum;
   readonly message?: string;
 }
 
-/** Everything an array control needs that never changes between its copies. Built by the form. */
+/** What an array control is created with. Built by the form. Only the rules change, with their setters. */
 export interface ArrayControlInit<Kind extends ItemKind> {
   readonly kind: Kind;
   readonly name: string;

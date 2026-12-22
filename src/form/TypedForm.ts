@@ -15,6 +15,7 @@ import type {
   PartialPayload,
   RemovedElementArg,
   ShapesOf,
+  Subscriptions,
   TypedFormConfig,
 } from "./types";
 
@@ -27,8 +28,8 @@ import type {
  *
  * No field is ever excluded: a required field is always validated, and an optional field is
  * validated once it has a value. A disabled field is not validated, but keeps its value in the payload.
- * After any value change, every custom rule re-runs with the other fields' current values. Validation
- * never uses the payload: only `getPayload` and `getPartialPayload` call `toPayload`.
+ * After any change, the subscriptions of the fields that depend on it run before the new form is
+ * returned, until nothing else changes. They can never see a half-updated form. Validation never uses the payload: only `getPayload` and `getPartialPayload` call `toPayload`.
  *
  * Create it with `createTypedForm`, which infers `Elements` and `Shapes`.
  */
@@ -162,20 +163,21 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Shapes extends F
  * some type arguments while others are given in the same call, hence the extra `()`.
  *
  * To declare `fields` separately, use `satisfies FieldsConfig<Payload>`: a type annotation would
- * lose each field's kind. Custom rules declared that way do not know the kind of the other fields.
+ * lose each field's kind.
  */
 export function createTypedForm<Payload>() {
   return <
     Elements extends ElementsByTag,
     Kinds extends { readonly [K in keyof Payload]-?: ElementKind },
     Arrays extends { readonly [K in keyof Kinds]?: unknown },
-    // `kind` and `array` are inferred one by one, before TypeScript looks at the functions. That is how a
-    // custom rule can know the type of every other field's value.
+    // `kind` and `array` are inferred one by one, before TypeScript looks at the functions. That is how
+    // `subscriptions` knows the type of every field, even when it is written before `fields`.
   >(config: {
     readonly adapters: FrameworkAdapters<Elements>;
     readonly fields: { readonly [K in keyof Kinds]: { readonly kind: Kinds[K] } } & {
       readonly [K in keyof Arrays]: { readonly array?: Arrays[K] };
     } & { readonly [K in keyof Payload]-?: FieldConfigOf<Payload, K, ShapesOf<Payload, Kinds, Arrays>> };
+    readonly subscriptions?: Subscriptions<Payload, ShapesOf<Payload, Kinds, Arrays>>;
   }): TypedForm<Payload, Elements, ShapesOf<Payload, Kinds, Arrays>> =>
     new TypedForm(config as TypedFormConfig<Payload, Elements, ShapesOf<Payload, Kinds, Arrays>>);
 }

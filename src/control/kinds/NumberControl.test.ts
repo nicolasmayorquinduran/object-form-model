@@ -5,7 +5,7 @@ import { ElementKind } from "../../element/types";
 import { KindMismatchError } from "../../errors";
 import type { RulesFor } from "../../kind/types";
 import { ValidationResultEnum } from "../../validation/types";
-import type { ControlCustomRule, ControlInit } from "../types";
+import type { ControlInit, CustomRule } from "../types";
 import { NumberControl } from "./NumberControl";
 
 // Only what a number adds. What every kind shares is in FormControl.test.ts, and each rule in NumberValidations.test.ts.
@@ -160,11 +160,11 @@ describe("NumberControl", () => {
     });
 
     it("gives the number to the custom rules", () => {
-      const validate = vi.fn<ControlCustomRule<ElementKind.Number>["validate"]>(() => Valid);
+      const validate = vi.fn<CustomRule<ElementKind.Number>["validate"]>(() => Valid);
       const customRules = [{ name: "custom", validate }];
       const control = new NumberControl(noElement, noRules, { ...init, customRules }).update(element18);
       expect(control.validationState.result).toBe(Valid);
-      expect(validate).toHaveBeenCalledWith(18, {});
+      expect(validate).toHaveBeenCalledWith(18);
     });
   });
 

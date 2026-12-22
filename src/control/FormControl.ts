@@ -9,7 +9,7 @@ import type {
   RulesFor,
   ValidatedValueFor,
 } from "../kind/types";
-import type { ControlAttributes, ControlInit, ControlState } from "./types";
+import type { ControlAttributes, ControlInit, ControlState, CustomRule } from "./types";
 
 /**
  * Immutable state of one field. It knows nothing about the DOM or about `Payload`.
@@ -84,7 +84,7 @@ export abstract class FormControl<Kind extends ElementKind> {
     for (const rule of this.init.customRules) {
       const result = this.context.disabled
         ? ValidationResultEnum.NotApplicable
-        : rule.validate(this.value, this.state.dependencies ?? {});
+        : rule.validate(this.value);
       customErrors[rule.name] = { type: "customError", result, message: rule.message };
     }
     const results = [rules.result, ...Object.values(customErrors).map((e) => e.result)];
@@ -142,7 +142,7 @@ export abstract class FormControl<Kind extends ElementKind> {
     throw new Error("Not implemented");
   }
 
-  /** Restores `initialValue` (or the empty value) and clears `isTouched`. Keeps `isFocused`. */
+  /** Restores `initialValue` (or the empty value) and clears `isTouched`. Keeps `isFocused` and the rules. */
   reset(): this {
     throw new Error("Not implemented");
   }
@@ -160,11 +160,13 @@ export abstract class FormControl<Kind extends ElementKind> {
     throw new Error("Not implemented");
   }
 
-  /**
-   * New values of the other fields, for the custom rules. Same instance when every value is the same (two
-   * lists with the same items are), or without custom rules.
-   */
-  withDependencies(_values: Readonly<Record<string, unknown>>): this {
+  /** Adds the given rules, or replaces the ones with the same name. `undefined` removes a rule. The rest stay. */
+  setRules(_rules: RulesFor<Kind>): this {
+    throw new Error("Not implemented");
+  }
+
+  /** Adds a custom rule, or replaces the one with the same name. */
+  setCustomRule(_rule: CustomRule<Kind>): this {
     throw new Error("Not implemented");
   }
 

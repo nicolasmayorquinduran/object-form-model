@@ -2,8 +2,8 @@ import type { ElementKind, ItemKind } from "../element/types";
 import type { ElementsByTag, FrameworkAdapters } from "../element/adapter";
 import type { FormArrayControl } from "../control/FormArrayControl";
 import type { FormControl } from "../control/FormControl";
-import type { ArrayItem, ArrayRules } from "../control/types";
-import type { ItemKey, ValidationResultEnum } from "../validation/types";
+import type { ArrayCustomRule, ArrayItem, ArrayRules, CustomRule } from "../control/types";
+import type { ItemKey } from "../validation/types";
 import type { ControlValueFor, RulesFor, TagFor } from "../kind/types";
 
 /** What decides the type of a field's value: its kind, and whether it is an array. */
@@ -22,25 +22,7 @@ export type ShapesOf<Payload, Kinds extends { readonly [K in keyof Payload]-?: E
   };
 };
 
-/** The current value of every other field, typed by its kind: the same one its own rules receive. */
-export type OtherValues<Shapes, K extends PropertyKey> = {
-  readonly [D in Exclude<keyof Shapes, K>]: FieldValueOf<Shapes[D]>;
-};
-
-/**
- * A custom (and optionally cross-field) rule. It runs even when the field is empty, which is
- * what makes conditional rules possible, and it is `NotApplicable` when the field is disabled.
- * It re-runs after any value change in the form. `others` holds the current value of every other
- * field, even when that field is invalid or disabled. `toPayload` is not involved.
- */
-export interface CustomRule<Payload, K extends keyof Payload, Kind extends ElementKind, Shapes = FieldShapes<Payload>> {
-  /** Key of its entry in the control's `customErrors`. */
-  readonly name: string;
-  validate(value: ControlValueFor<Kind>, others: OtherValues<Shapes, K>): ValidationResultEnum;
-  readonly message?: string;
-}
-
-export interface FieldConfig<Payload, K extends keyof Payload, Kind extends ElementKind, Shapes = FieldShapes<Payload>> {
+export interface FieldConfig<Payload, K extends keyof Payload, Kind extends ElementKind> {
   readonly kind: Kind;
   readonly array?: false;
   /** Only array fields have rules about the list. */
@@ -52,18 +34,11 @@ export interface FieldConfig<Payload, K extends keyof Payload, Kind extends Elem
   toPayload(value: ControlValueFor<Kind>): Payload[K];
   /** Only the rules of this kind's validation set. */
   readonly rules?: RulesFor<Kind>;
-  readonly customRules?: readonly CustomRule<Payload, K, Kind, Shapes>[];
-}
-
-/** A custom rule about the whole list of an array field. */
-export interface ArrayFieldCustomRule<Payload, K extends keyof Payload, Kind extends ItemKind, Shapes = FieldShapes<Payload>> {
-  readonly name: string;
-  validate(value: readonly ArrayItem<Kind>[], others: OtherValues<Shapes, K>): ValidationResultEnum;
-  readonly message?: string;
+  readonly customRules?: readonly CustomRule<Kind>[];
 }
 
 /** A field that repeats one kind: several emails, a list of checkboxes… */
-export interface ArrayFieldConfig<Payload, K extends keyof Payload, Kind extends ItemKind, Shapes = FieldShapes<Payload>> {
+export interface ArrayFieldConfig<Payload, K extends keyof Payload, Kind extends ItemKind> {
   /** The kind of every item. */
   readonly kind: Kind;
   readonly array: true;
@@ -72,16 +47,16 @@ export interface ArrayFieldConfig<Payload, K extends keyof Payload, Kind extends
   readonly rules?: RulesFor<Kind>;
   /** The rules of the list: how many items must have a value. */
   readonly arrayRules?: ArrayRules;
-  readonly customRules?: readonly ArrayFieldCustomRule<Payload, K, Kind, Shapes>[];
+  readonly customRules?: readonly ArrayCustomRule<Kind>[];
 }
 
 /** Union over every kind, discriminated by `kind` and `array`. */
-export type FieldConfigFor<Payload, K extends keyof Payload, Shapes = FieldShapes<Payload>> =
-  | { [Kind in ElementKind]: FieldConfig<Payload, K, Kind, Shapes> }[ElementKind]
-  | { [Kind in ItemKind]: ArrayFieldConfig<Payload, K, Kind, Shapes> }[ItemKind];
+export type FieldConfigFor<Payload, K extends keyof Payload> =
+  | { [Kind in ElementKind]: FieldConfig<Payload, K, Kind> }[ElementKind]
+  | { [Kind in ItemKind]: ArrayFieldConfig<Payload, K, Kind> }[ItemKind];
 
-export type FieldsConfig<Payload, Shapes = FieldShapes<Payload>> = {
-  readonly [K in keyof Payload]-?: FieldConfigFor<Payload, K, Shapes>;
+export type FieldsConfig<Payload> = {
+  readonly [K in keyof Payload]-?: FieldConfigFor<Payload, K>;
 };
 
 export type KindOf<Field> = Field extends { readonly kind: infer Kind extends ElementKind } ? Kind : never;
@@ -112,6 +87,37 @@ export type ArrayFieldOf<Payload, Shapes extends FieldShapes<Payload>> = {
   [K in keyof Payload]-?: IsArrayField<Shapes[K]> extends true ? K : never;
 }[keyof Payload];
 
+/** The public properties of a control, without its methods. */
+export type ControlProperties<Control> = {
+  readonly [P in keyof Control as Control[P] extends (...args: never[]) => unknown ? never : P]: Control[P];
+};
+
+/** What a field uses to react to the other fields. */
+export interface SubscriptionContext<Payload, Shapes extends FieldShapes<Payload>, Self extends keyof Payload> {
+  /**
+   * Subscribes this field to a property of another one. `react` receives the property and this field's
+   * control, and returns the next control (the same one when there is nothing to change). It runs once
+   * when the form is created, and then every time the property's content changes. A value set while the
+   * form is created is also the field's `initialValue`.
+   */
+  on<K extends Exclude<keyof Payload, Self>, P extends keyof ControlProperties<ControlOf<Shapes[K]>>>(
+    field: K,
+    property: P,
+    react: (selected: ControlOf<Shapes[K]>[P], own: ControlOf<Shapes[Self]>) => ControlOf<Shapes[Self]>,
+  ): void;
+  /** The same, for whatever `select` returns: something inside a property, or a combination of several. */
+  on<K extends Exclude<keyof Payload, Self>, Selected>(
+    field: K,
+    select: (control: ControlProperties<ControlOf<Shapes[K]>>) => Selected,
+    react: (selected: Selected, own: ControlOf<Shapes[Self]>) => ControlOf<Shapes[Self]>,
+  ): void;
+}
+
+/** How each field reacts to the others. Part of the config, so every copy of the form shares it. */
+export type Subscriptions<Payload, Shapes extends FieldShapes<Payload>> = {
+  readonly [Self in keyof Payload]?: (context: SubscriptionContext<Payload, Shapes, Self>) => void;
+};
+
 export interface TypedFormConfig<
   Payload,
   Elements extends ElementsByTag,
@@ -119,7 +125,8 @@ export interface TypedFormConfig<
 > {
   /** Supplied by the framework package. */
   readonly adapters: FrameworkAdapters<Elements>;
-  readonly fields: FieldsConfig<Payload, Shapes>;
+  readonly fields: FieldsConfig<Payload>;
+  readonly subscriptions?: Subscriptions<Payload, Shapes>;
 }
 
 /** One control per field, typed by its kind. Every field has one, even when it is optional in `Payload`. */
@@ -155,5 +162,5 @@ export type PartialPayload<Payload> = {
 /** The config of one field whose kind is already known. */
 export type FieldConfigOf<Payload, K extends keyof Payload, Shapes extends FieldShapes<Payload>> =
   Shapes[K]["array"] extends true
-    ? ArrayFieldConfig<Payload, K, Extract<Shapes[K]["kind"], ItemKind>, Shapes>
-    : FieldConfig<Payload, K, Shapes[K]["kind"], Shapes>;
+    ? ArrayFieldConfig<Payload, K, Extract<Shapes[K]["kind"], ItemKind>>
+    : FieldConfig<Payload, K, Shapes[K]["kind"]>;

@@ -6,14 +6,14 @@ import { KindMismatchError } from "../errors";
 import type { RulesFor } from "../kind/types";
 import { ValidationResultEnum } from "../validation/types";
 import { TextControl } from "./kinds/TextControl";
-import type { ControlCustomRule, ControlInit } from "./types";
+import type { ControlInit, CustomRule } from "./types";
 
 // What every kind shares, specified with a text control. What each kind adds has its own tests.
 
 const { Valid, Invalid, NotApplicable } = ValidationResultEnum;
 
 type TextRules = RulesFor<ElementKind.Text>;
-type TextCustomRule = ControlCustomRule<ElementKind.Text>;
+type TextCustomRule = CustomRule<ElementKind.Text>;
 
 // The arguments of the constructor
 
@@ -36,6 +36,13 @@ const emptySnapshot: InputSnapshot = {
 
 /** What the control holds before the framework reads any element: an empty snapshot and no handle. */
 const noElement = new ElementAdapter(emptySnapshot);
+
+/** Fails when the value is "admin". */
+const notAdmin: TextCustomRule = {
+  name: "notAdmin",
+  validate: (value) => (value === "admin" ? Invalid : Valid),
+  message: "That name is reserved",
+};
 
 // The elements that the framework reads
 
@@ -425,13 +432,6 @@ describe("FormControl", () => {
   });
 
   describe("validationState", () => {
-    /** Fails when the value is "admin". */
-    const notAdmin: TextCustomRule = {
-      name: "notAdmin",
-      validate: (value) => (value === "admin" ? Invalid : Valid),
-      message: "That name is reserved",
-    };
-
     it("validates the value with the rules of its kind", () => {
       const rules: TextRules = {
         minLength: { parameter: 3, message: "Too short" },
@@ -498,7 +498,7 @@ describe("FormControl", () => {
         customRules,
       }).update(emptyElement);
       expect(control.validationState.result).toBe(Invalid);
-      expect(validate).toHaveBeenCalledWith("", {});
+      expect(validate).toHaveBeenCalledWith("");
     });
 
     it("does not validate a disabled field, and does not run its custom rules", () => {
@@ -517,40 +517,128 @@ describe("FormControl", () => {
     });
   });
 
-  describe("withDependencies: the other fields' values changed", () => {
-    /** Fails when the nickname is the same as the email. */
-    const notTheEmail: TextCustomRule = {
-      name: "notTheEmail",
-      validate: (value, { email }) => (value === email ? Invalid : Valid),
-    };
-
-    it("gives the values to the custom rules", () => {
-      const control = new TextControl(noElement, noRules, {
-        ...init,
-        customRules: [notTheEmail],
-      }).update(adaElement);
-      expect(control.validationState.result).toBe(Valid);
-      expect(
-        control.withDependencies({ email: "ada" }).validationState.result,
-      ).toBe(Invalid);
-    });
-
-    it("returns the same control when the values are the same", () => {
-      const control = new TextControl(noElement, noRules, {
-        ...init,
-        customRules: [notTheEmail],
-      }).withDependencies({
-        email: "ada",
-      });
-      expect(control.withDependencies({ email: "ada" })).toBe(control);
-      expect(control.withDependencies({ email: "grace" })).not.toBe(control);
-    });
-
-    it("returns the same control when it has no custom rules", () => {
-      const control = new TextControl(noElement, noRules, init).update(
+  describe("setRules", () => {
+    it("adds a rule in a new control, and keeps the others", () => {
+      const rules: TextRules = { maxLength: { parameter: 20 } };
+      const original = new TextControl(noElement, rules, init).update(
         emptyElement,
       );
-      expect(control.withDependencies({ email: "ada" })).toBe(control);
+      const changed = original.setRules({ required: { parameter: true } });
+      expect(changed.attributes).toMatchObject({
+        required: true,
+        maxLength: 20,
+      });
+      expect(changed.validationState.result).toBe(Invalid);
+      expect(original.attributes).not.toHaveProperty("required");
+      expect(original.validationState.result).toBe(NotApplicable);
+    });
+
+    it("replaces a rule that already exists, message included", () => {
+      const rules: TextRules = {
+        minLength: { parameter: 2, message: "At least 2" },
+      };
+      const control = new TextControl(noElement, rules, init)
+        .update(adaElement)
+        .setRules({ minLength: { parameter: 8, message: "At least 8" } });
+      expect(control.validationState.errorsState.minLength).toEqual({
+        type: "tooShort",
+        result: Invalid,
+        message: "At least 8",
+      });
+    });
+
+    it("changes only the message when the parameter is the same", () => {
+      const rules: TextRules = {
+        minLength: { parameter: 8, message: "Too short" },
+      };
+      const control = new TextControl(noElement, rules, init)
+        .update(adaElement)
+        .setRules({ minLength: { parameter: 8, message: "At least 8" } });
+      expect(control.validationState.errorsState.minLength?.message).toBe(
+        "At least 8",
+      );
+    });
+
+    it("removes a rule with undefined", () => {
+      const rules: TextRules = { required: { parameter: true } };
+      const control = new TextControl(noElement, rules, init)
+        .update(emptyElement)
+        .setRules({ required: undefined });
+      expect(control.attributes).toEqual({ name: "nickname", type: "text" });
+      expect(control.validationState).toEqual({
+        result: NotApplicable,
+        errorsState: {},
+        customErrors: {},
+      });
+    });
+
+    it("returns the same control when the rules are equal", () => {
+      const rules: TextRules = { minLength: { parameter: 2 } };
+      const control = new TextControl(noElement, rules, init);
+      expect(control.setRules({ minLength: { parameter: 2 } })).toBe(control);
+    });
+
+    it("keeps the value and the rest of the state", () => {
+      const control = new TextControl(noElement, noRules, init)
+        .update(adaElement)
+        .setValue("grace")
+        .markTouched()
+        .markFocused()
+        .setRules({ required: { parameter: true } });
+      expect(control).toMatchObject({
+        value: "grace",
+        initialValue: "ada",
+        isTouched: true,
+        isFocused: true,
+      });
+    });
+
+    it("are kept by reset", () => {
+      const control = new TextControl(noElement, noRules, init)
+        .update(emptyElement)
+        .setRules({ required: { parameter: true } })
+        .reset();
+      expect(control.validationState.result).toBe(Invalid);
+    });
+  });
+
+  describe("setCustomRule", () => {
+    it("adds a custom rule in a new control", () => {
+      const original = new TextControl(noElement, noRules, init).update(
+        adminElement,
+      );
+      const changed = original.setCustomRule(notAdmin);
+      expect(changed.validationState.customErrors.notAdmin?.result).toBe(
+        Invalid,
+      );
+      expect(original.validationState.customErrors).toEqual({});
+    });
+
+    it("replaces only the custom rule with the same name", () => {
+      const replaced = vi.fn<TextCustomRule["validate"]>(() => Invalid);
+      const customRules: TextCustomRule[] = [
+        notAdmin,
+        { name: "matchesPassword", validate: replaced },
+      ];
+      const control = new TextControl(noElement, noRules, {
+        ...init,
+        customRules,
+      })
+        .update(adminElement)
+        .setCustomRule({ name: "matchesPassword", validate: () => Valid });
+      expect(control.validationState.customErrors).toMatchObject({
+        notAdmin: { result: Invalid },
+        matchesPassword: { result: Valid },
+      });
+      expect(replaced).not.toHaveBeenCalled();
+    });
+
+    it("returns the same control when it already has that rule", () => {
+      const control = new TextControl(noElement, noRules, {
+        ...init,
+        customRules: [notAdmin],
+      });
+      expect(control.setCustomRule(notAdmin)).toBe(control);
     });
   });
 

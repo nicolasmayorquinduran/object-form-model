@@ -9,6 +9,7 @@ import {
   InvalidStepError,
   KindMismatchError,
   PayloadError,
+  SubscriptionLoopError,
   ToPayloadError,
   type PayloadErrorReason,
 } from "./errors";
@@ -21,6 +22,7 @@ describe("library errors", () => {
     [new InvalidStepError(0), InvalidStepError, FormModelErrorCode.InvalidStep],
     [new KindMismatchError("email", ElementKind.Email, 'type="text"'), KindMismatchError, FormModelErrorCode.KindMismatch],
     [new PayloadError([{ field: "age", rule: "required" }]), PayloadError, FormModelErrorCode.InvalidPayload],
+    [new SubscriptionLoopError(["age"]), SubscriptionLoopError, FormModelErrorCode.SubscriptionLoop],
     [new ToPayloadError("age is empty"), ToPayloadError, FormModelErrorCode.ToPayload],
   ])("%s can be caught by its class, by the base class, or by its code", (error, ErrorClass, code) => {
     expect(error).toBeInstanceOf(ErrorClass);
@@ -58,6 +60,12 @@ describe("library errors", () => {
     const error = new KindMismatchError("email", ElementKind.Email, 'type="text"');
     expect(error).toMatchObject({ field: "email", kind: ElementKind.Email, received: 'type="text"' });
     expect(error.message).toBe('The field "email" is declared as "input:email", but its element has type="text".');
+  });
+
+  it("SubscriptionLoopError says which fields trigger each other", () => {
+    const error = new SubscriptionLoopError(["price", "discount"]);
+    expect(error.fields).toEqual(["price", "discount"]);
+    expect(error.message).toContain('"price", "discount"');
   });
 
   it("ToPayloadError keeps the message that the app gives", () => {

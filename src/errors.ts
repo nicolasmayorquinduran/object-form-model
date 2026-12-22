@@ -9,6 +9,7 @@ export enum FormModelErrorCode {
   InvalidStep = "InvalidStep",
   InvalidPayload = "InvalidPayload",
   KindMismatch = "KindMismatch",
+  SubscriptionLoop = "SubscriptionLoop",
   ToPayload = "ToPayload",
 }
 
@@ -73,6 +74,16 @@ export class KindMismatchError extends FormModelError {
     readonly received: string,
   ) {
     super(`The field "${field}" is declared as "${kind}", but its element has ${received}.`);
+  }
+}
+
+/** Some subscriptions keep triggering each other, so the form never settles. */
+export class SubscriptionLoopError extends FormModelError {
+  override readonly name = "SubscriptionLoopError";
+  readonly code = FormModelErrorCode.SubscriptionLoop;
+
+  constructor(readonly fields: readonly string[]) {
+    super(`The subscriptions of these fields trigger each other without end: ${fields.map((field) => `"${field}"`).join(", ")}.`);
   }
 }
 

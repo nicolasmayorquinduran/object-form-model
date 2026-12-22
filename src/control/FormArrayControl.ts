@@ -1,8 +1,8 @@
 import type { ItemKind } from "../element/types";
-import type { AdapterFor, ControlValueFor } from "../kind/types";
+import type { AdapterFor, ControlValueFor, RulesFor } from "../kind/types";
 import type { ItemKey, ValidationsState } from "../validation/types";
 import type { FormControl } from "./FormControl";
-import type { ArrayControlInit, ArrayItem, ArrayRules } from "./types";
+import type { ArrayControlInit, ArrayCustomRule, ArrayItem, ArrayRules } from "./types";
 
 /** An item's key and the control that holds its state. */
 export interface ArrayItemControl<Kind extends ItemKind> {
@@ -130,7 +130,18 @@ export class FormArrayControl<Kind extends ItemKind> {
     throw new Error("Not implemented");
   }
 
-  withDependencies(_values: Readonly<Record<string, unknown>>): this {
+  /** Like `FormControl.setRules`, for every item: the current ones and those added later. */
+  setRules(_rules: RulesFor<Kind>): this {
+    throw new Error("Not implemented");
+  }
+
+  /** Like `setRules`, for the rules of the list. */
+  setArrayRules(_rules: ArrayRules): this {
+    throw new Error("Not implemented");
+  }
+
+  /** Adds a custom rule about the list, or replaces the one with the same name. */
+  setCustomRule(_rule: ArrayCustomRule<Kind>): this {
     throw new Error("Not implemented");
   }
 

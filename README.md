@@ -52,7 +52,7 @@ element ─▶ adapters[tag](element) ─▶ ElementAdapter { snapshot, handle }
 | **`kinds`** (core, closed) | element kinds | the single list that gives each kind its tag, its `FormControl` subclass, and its rules and value types |
 | **`FormControl`** (core) | one field's kind | building its typed value and validation context, field state (touched, focused, initial value) |
 | **`ValidationsTemplate`** (core) | one value family | evaluating rules against the value type of its family (`string`, `number`, `boolean`…) |
-| **`TypedForm`** (core) | `Payload` | creating controls, combining their state, cross-field revalidation, building the payload |
+| **`TypedForm`** (core) | `Payload` | creating controls, combining their state, running the subscriptions between fields, building the payload |
 
 ### Conventions
 
@@ -101,12 +101,17 @@ const form = createTypedForm<User>()({
     confirmPassword: {
       kind: ElementKind.Password,
       toPayload: (confirmPassword) => confirmPassword,
-      customRules: [{
-        name: "matchesPassword",
-        validate: (confirmPassword, { password }) =>
-          confirmPassword === password ? ValidationResultEnum.Valid : ValidationResultEnum.Invalid,
-        message: "Passwords don't match",
-      }],
+    },
+  },
+  subscriptions: {
+    // confirmPassword reacts to the value of password
+    confirmPassword: ({ on }) => {
+      on("password", "value", (password, confirmPassword) =>
+        confirmPassword.setCustomRule({
+          name: "matchesPassword",
+          validate: (value) => (value === password ? ValidationResultEnum.Valid : ValidationResultEnum.Invalid),
+          message: "Passwords don't match",
+        }));
     },
   },
 });
@@ -119,42 +124,12 @@ next.getPayload();                                  // User | PayloadError
 
 You give `createTypedForm` the payload type; the element types and each field's `kind` are inferred from the config. TypeScript can't infer some type arguments while others are given in the same call, hence the extra `()`. Each field's `kind` then narrows its `rules`, `value`, `setValue` values and `updateField` element type.
 
-#### Declaring the fields separately
-
-Declare the fields inside `createTypedForm` whenever you can: it's the only way for a custom rule to know the exact type of the **other** fields' values.
-
-To keep them in their own constant or file, use `satisfies`:
+To declare the fields separately, use `satisfies`. A type annotation (`const fields: FieldsConfig<User> = …`) compiles, but loses each field's kind:
 
 ```ts
-const fields = {
-  age: { kind: ElementKind.Number, toPayload: (age) => age },
-  license: {
-    kind: ElementKind.Text,
-    toPayload: (license) => license,
-    customRules: [{
-      name: "requiredForAdults",
-      validate: (license, { age }) => {
-        // `age < 18` alone doesn't compile here: check the type first
-        if (typeof age !== "number" || !(age >= 18)) return ValidationResultEnum.NotApplicable;
-        return license !== "" ? ValidationResultEnum.Valid : ValidationResultEnum.Invalid;
-      },
-    }],
-  },
-} satisfies FieldsConfig<Driver>; // interface Driver { age: number; license: string }
-
-const form = createTypedForm<Driver>()({ adapters: reactAdapters, fields });
+const fields = { /* … */ } satisfies FieldsConfig<User>;
+const form = createTypedForm<User>()({ adapters: reactAdapters, fields });
 ```
-
-`FieldsConfig<Driver>` only knows the names of the fields, not the kind you chose for each one. What changes is only what TypeScript knows inside a custom rule:
-
-| | Inside `createTypedForm` | Separately, with `satisfies` |
-|---|---|---|
-| The rule's own value (`license`) | exact type | exact type |
-| The other fields' values (`age`) | exact type: `number` | the value of any kind: `string \| number \| boolean \| …` |
-| The form's controls, `setValue`, `updateField` | exact types | exact types |
-| At runtime | the same | the same |
-
-Don't use a type annotation (`const fields: FieldsConfig<User> = …`): the form would lose the kind of every field.
 
 ---
 
@@ -185,7 +160,7 @@ interface FieldConfig<Payload, K, Kind> {
   kind: Kind;
   toPayload(value: ControlValueFor<Kind>): Payload[K]; // required: converts the value to the DTO's type
   rules?: RulesFor<Kind>;                            // only the rules of this kind's validation set
-  customRules?: CustomRule<Payload, K, Kind>[];      // custom and cross-field rules
+  customRules?: CustomRule<Kind>[];                  // custom rules about this field's value
 }
 // With `array: true`, the field repeats its kind: see Array fields
 ```
@@ -216,7 +191,7 @@ Each kind declares one plain value type in the `kinds` list (`ControlValueFor<Ki
   | `patchValue` | changes | changes |
 
   `patchValue` also replaces what the user typed. To keep it, call `setInitialValue` for the fields whose `hasChanged` is `true`.
-- **`initialValue` is inferred.** It's whatever `patchValue` or `setInitialValue` last set. If neither was called, it's the first snapshot taken from the element. If `setValue` is called before any element is read, the initial value stays empty, so it counts as a change.
+- **`initialValue` is inferred.** It's whatever `patchValue` or `setInitialValue` last set. If neither was called, it's the value that a [subscription](#subscriptions) set when the form was created, or else the first snapshot taken from the element. If `setValue` is called before any element is read, the initial value stays empty, so it counts as a change.
 - **`hasChanged`** compares the current value with `initialValue` (shallow comparison). Unreadable text in a number or time field (such as `1e`) always counts as a change, although its value looks empty.
 - **`reset()`** restores `initialValue` and clears `isTouched`.
 
@@ -293,6 +268,7 @@ Its control is a `FormArrayControl`. It holds one `FormControl` per item, and it
 - **Unmounting an element doesn't delete its item.** Only `removeItem`, `setValue`, `patchValue` and `reset` do.
 - `updateField(field, element, key)` says which item the element belongs to. An unknown key adds the item, so a list of checkboxes fills itself as its elements mount. Those items are also part of `initialValue`, unless `patchValue` or `setInitialValue` was called; items added with `addItem` are a change.
 - The array is disabled when it has items and all of them are disabled.
+- `setRules` changes the rules of every item, `setArrayRules` the rules of the list, and `setCustomRule` the custom rules about the list.
 
 An item has a single field. Items with several fields (an address with a street and a city) are out of scope for v1.
 
@@ -312,7 +288,7 @@ The immutable state of one field. It doesn't know about `Payload`.
 | `removeElement(adapter?)` | the element unmounted: a radio group drops that option, other kinds keep their value |
 | `setValue(value)` / `setInitialValue(value)` / `patchValue(value)` / `reset()` | see [Values](#values) |
 | `markFocused()` / `markBlurred()` / `markTouched()` | interaction state changes (`markBlurred` also touches the field) |
-| `withDependencies(values)` | new values of the other fields, for the custom rules (called by the form) |
+| `setRules(rules)` / `setCustomRule(rule)` | add or replace rules, usually from a [subscription](#subscriptions) |
 | `focusElement(options?)` | command; returns `false` when there is no element to focus |
 
 ### `TypedForm`
@@ -389,7 +365,7 @@ Results combine with the precedence **`Invalid > Valid > NotApplicable`**, both 
 2. **`required` is always evaluated.**
 3. **Empty optional fields pass.** When a field is empty, every rule except `required` is `NotApplicable`, built-in checks included.
 4. **Unreadable input reports only `type`.** With `badInput` (the user typed `1e` in a number field), `required` passes, `type` fails, and every other rule is `NotApplicable`.
-5. **No field is ever excluded.** A field that isn't rendered is still validated against its stored value. For fields that are only sometimes required, use a custom rule.
+5. **No field is ever excluded.** A field that isn't rendered is still validated against its stored value. For fields that are only sometimes required, use a [subscription](#subscriptions).
 
 A field is **empty** when:
 
@@ -484,38 +460,65 @@ It validates a `ReadonlyMap<ItemKey, unknown>`, so no key is repeated: the selec
 | `minLength` / `maxLength` | the number of selected items is within the bound |
 | `type` (built in) | every selected value is in `available` |
 
-### Custom and cross-field rules
+### Custom rules
 
 ```ts
-interface CustomRule<Payload, K, Kind, Shapes> {
+interface CustomRule<Kind> {
   name: string;                                  // key in the control's customErrors
-  validate(value: ControlValueFor<Kind>, others: OtherValues<Shapes, K>): ValidationResultEnum;
+  validate(value: ControlValueFor<Kind>): ValidationResultEnum;
   message?: string;
 }
 ```
 
 - They return the enum, so a rule can say "doesn't apply right now" (`NotApplicable`).
-- They **run even when the field is empty**, which makes conditionally required fields possible. They're `NotApplicable` when the field is disabled.
-- They receive the current value of every other field, typed by its kind (only when the fields are [declared inside `createTypedForm`](#declaring-the-fields-separately)), **even when that field is invalid or disabled**. It's the value before `toPayload`: an empty number is `NaN`, and an empty text is `""`.
+- They only receive the field's own value, before `toPayload`: an empty number is `NaN`, and an empty text is `""`. A rule that depends on another field is set by a [subscription](#subscriptions).
+- They **run even when the field is empty**. They're `NotApplicable` when the field is disabled.
 - Their results go into `customErrors`, with `type: "customError"` (the browser's `ValidityState` key for custom checks).
-- Every custom rule **re-runs after any value change** in the form. Cycles are safe: rules receive values, not validation results.
-
-A conditionally required field:
-
-```ts
-company: {
-  kind: ElementKind.Text,
-  toPayload: (company) => company || undefined,   // Payload: company?: string
-  customRules: [{
-    name: "requiredForBusiness",
-    validate: (company, { isBusiness }) =>
-      !isBusiness ? ValidationResultEnum.NotApplicable
-      : company !== "" ? ValidationResultEnum.Valid : ValidationResultEnum.Invalid,
-  }],
-},
-```
 
 Async custom rules and form-level rules are out of scope for v1. A form-level rule can be written as a field's custom rule.
+
+---
+
+## Subscriptions
+
+A field can react to the others: change its rules, its value or anything else its control can change. `on` takes the other field, what to watch, and a function that receives it with this field's own control and **returns the next control**:
+
+```ts
+createTypedForm<Order>()({ // interface Order { age: number; license: string; total: number; shipping: number }
+  adapters: reactAdapters,
+  fields,
+  subscriptions: {
+    license: ({ on }) => {
+      // Only adults need a license
+      on("age", (age) => age.value >= 18, (isAdult, license) =>
+        license.setRules({ required: { parameter: isAdult } }));
+    },
+    shipping: ({ on }) => {
+      on("total", "value", (total, shipping) => shipping.setValue(total > 100 ? 0 : 10));
+    },
+  },
+});
+```
+
+**What to watch** is one of these:
+
+- The name of any public property of the control, such as `"value"`, `"isTouched"`, `"isDisabled"` or `"validationState"`.
+- A function, for something inside a property or a combination: `(email) => email.validationState.result`.
+
+**When it runs:**
+
+- Once when the form is created, so a rule set by a subscription exists from the start. A value set at that moment is also the field's `initialValue`, so the new form hasn't changed. After that, `setValue` counts as a change, as usual.
+- After that, every time what it watches changes. Contents are compared, not references, so reading `validationState` again isn't a change.
+- Before the new form is returned. You never see a form with half of its reactions.
+- A reaction can trigger others. If they never settle, the form throws a `SubscriptionLoopError` with the fields involved.
+
+**Rules to follow:**
+
+- Return the control you receive when there is nothing to change.
+- Don't change anything else inside the function. Forms are immutable, and the function runs again for every new form.
+- A subscription can't disable its field: `isDisabled` is read from the element, so the app disables it when it renders.
+
+There's nothing to unsubscribe: subscriptions are part of the config, and every copy of the form shares them.
 
 ---
 
@@ -531,6 +534,7 @@ The library throws only for mistakes in the app or in the framework integration.
 | `InvalidStepError` | a `step` rule isn't a finite number greater than 0 | `step` |
 | `KindMismatchError` | the element isn't of the kind its field declares | `field`, `kind`, `received` |
 | `PayloadError` | never thrown: `getPayload()` returns it when the payload can't be created | `reasons` |
+| `SubscriptionLoopError` | some subscriptions trigger each other without end | `fields` |
 | `ToPayloadError` | your `toPayload` throws it when it can't convert a value | the message |
 
 ```ts
