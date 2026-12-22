@@ -39,16 +39,16 @@ export abstract class ValidationsTemplate<Rules, Value> {
       const strategy = new strategies[key](config);
       const isReadable = key === "type" || !context.badInput;
       const applies = !context.disabled && (key === "required" || (!isEmpty && isReadable));
-      const isValid = !applies
+      const result = !applies
         ? ValidationResultEnum.NotApplicable
         : strategy.isValid(value, context, this.rules)
           ? ValidationResultEnum.Valid
           : ValidationResultEnum.Invalid;
-      errorsState[key] = { type: strategy.errorType, isValid, message: strategy.message };
+      errorsState[key] = { type: strategy.errorType, result, message: strategy.message };
     }
 
-    const results = (Object.values(errorsState) as ErrorState[]).map((e) => e.isValid);
-    return { isValid: context.disabled ? ValidationResultEnum.NotApplicable : combineResults(results), errorsState };
+    const results = (Object.values(errorsState) as ErrorState[]).map((e) => e.result);
+    return { result: context.disabled ? ValidationResultEnum.NotApplicable : combineResults(results), errorsState };
   }
 }
 

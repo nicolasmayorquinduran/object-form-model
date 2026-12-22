@@ -76,13 +76,13 @@ export abstract class FormControl<Kind extends ElementKind> {
     const rules = this.validators.validate(this.value, this.context);
     const customErrors: Record<string, ErrorState> = {};
     for (const rule of this.init.customRules) {
-      const isValid = this.context.disabled
+      const result = this.context.disabled
         ? ValidationResultEnum.NotApplicable
         : rule.validate(this.value, this.state.dependencies ?? {});
-      customErrors[rule.name] = { type: "customError", isValid, message: rule.message };
+      customErrors[rule.name] = { type: "customError", result, message: rule.message };
     }
-    const results = [rules.isValid, ...Object.values(customErrors).map((e) => e.isValid)];
-    return { isValid: combineResults(results), errorsState: rules.errorsState, customErrors };
+    const results = [rules.result, ...Object.values(customErrors).map((e) => e.result)];
+    return { result: combineResults(results), errorsState: rules.errorsState, customErrors };
   }
 
   /** Shallow comparison of `value` against `initialValue`. */

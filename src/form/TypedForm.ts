@@ -33,7 +33,7 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Fields extends F
   // ---- Derived state
 
   /** Every field combined: `Invalid > Valid > NotApplicable`. */
-  get isValid(): ValidationResultEnum {
+  get result(): ValidationResultEnum {
     throw new Error("Not implemented");
   }
 
@@ -49,7 +49,7 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Fields extends F
     throw new Error("Not implemented");
   }
 
-  /** `toPayload(control.value)` for every field. `undefined` only when `isValid` is `Invalid`. */
+  /** `toPayload(control.value)` for every field. `undefined` only when `result` is `Invalid`. */
   getPayload(): Payload | undefined {
     throw new Error("Not implemented");
   }

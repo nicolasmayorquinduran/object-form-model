@@ -43,13 +43,13 @@ export interface ValidationContext {
 
 export interface ErrorState {
   readonly type: ValidationType;
-  readonly isValid: ValidationResultEnum;
+  readonly result: ValidationResultEnum;
   readonly message?: string;
 }
 
 /** Result of a validation set: one entry per configured rule, plus the built-in checks. */
 export interface RulesState<RuleKey extends string> {
-  readonly isValid: ValidationResultEnum;
+  readonly result: ValidationResultEnum;
   readonly errorsState: Readonly<Partial<Record<RuleKey, ErrorState>>>;
 }
 

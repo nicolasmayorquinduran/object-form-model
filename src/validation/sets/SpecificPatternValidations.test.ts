@@ -15,49 +15,49 @@ describe.each([
 ])("$name", ({ Validations, valid, invalid }) => {
   it("checks `type` without any configuration", () => {
     expect(new Validations({}).validate(valid, enabled)).toEqual({
-      isValid: Valid,
-      errorsState: { type: { type: "typeMismatch", isValid: Valid, message: undefined } },
+      result: Valid,
+      errorsState: { type: { type: "typeMismatch", result: Valid, message: undefined } },
     });
-    expect(new Validations({}).validate(invalid, enabled).isValid).toBe(Invalid);
+    expect(new Validations({}).validate(invalid, enabled).result).toBe(Invalid);
   });
 
   it("reports the configured message", () => {
     const { errorsState } = new Validations({ type: { message: "Wrong format" } }).validate(invalid, enabled);
-    expect(errorsState.type).toEqual({ type: "typeMismatch", isValid: Invalid, message: "Wrong format" });
+    expect(errorsState.type).toEqual({ type: "typeMismatch", result: Invalid, message: "Wrong format" });
   });
 
   it("passes when it is empty and optional: `type` is NotApplicable", () => {
-    const { isValid, errorsState } = new Validations({}).validate("", enabled);
-    expect(isValid).toBe(NotApplicable);
-    expect(errorsState.type?.isValid).toBe(NotApplicable);
+    const { result, errorsState } = new Validations({}).validate("", enabled);
+    expect(result).toBe(NotApplicable);
+    expect(errorsState.type?.result).toBe(NotApplicable);
   });
 
   it("reports only `required` when it is empty and required", () => {
-    const { isValid, errorsState } = new Validations({ required: { parameter: true } }).validate("", enabled);
-    expect(isValid).toBe(Invalid);
-    expect(errorsState.required?.isValid).toBe(Invalid);
-    expect(errorsState.type?.isValid).toBe(NotApplicable);
+    const { result, errorsState } = new Validations({ required: { parameter: true } }).validate("", enabled);
+    expect(result).toBe(Invalid);
+    expect(errorsState.required?.result).toBe(Invalid);
+    expect(errorsState.type?.result).toBe(NotApplicable);
   });
 
   it("is not validated when it is disabled", () => {
-    const { isValid, errorsState } = new Validations({}).validate(invalid, disabled);
-    expect(isValid).toBe(NotApplicable);
-    expect(errorsState.type?.isValid).toBe(NotApplicable);
+    const { result, errorsState } = new Validations({}).validate(invalid, disabled);
+    expect(result).toBe(NotApplicable);
+    expect(errorsState.type?.result).toBe(NotApplicable);
   });
 
   it("applies every text rule together with `type`", () => {
-    const { isValid, errorsState } = new Validations({
+    const { result, errorsState } = new Validations({
       required: { parameter: true },
       minLength: { parameter: 100 },
       maxLength: { parameter: 3 },
       pattern: { parameter: "[0-9]+" },
     }).validate(valid, enabled);
-    expect(isValid).toBe(Invalid);
-    expect(errorsState.required?.isValid).toBe(Valid);
-    expect(errorsState.minLength?.isValid).toBe(Invalid);
-    expect(errorsState.maxLength?.isValid).toBe(Invalid);
-    expect(errorsState.pattern?.isValid).toBe(Invalid);
-    expect(errorsState.type?.isValid).toBe(Valid);
+    expect(result).toBe(Invalid);
+    expect(errorsState.required?.result).toBe(Valid);
+    expect(errorsState.minLength?.result).toBe(Invalid);
+    expect(errorsState.maxLength?.result).toBe(Invalid);
+    expect(errorsState.pattern?.result).toBe(Invalid);
+    expect(errorsState.type?.result).toBe(Valid);
   });
 
   it("throws InvalidPatternError when `pattern` is not a regular expression", () => {
@@ -66,7 +66,7 @@ describe.each([
 });
 
 describe("EmailValidations: the browser's definition of a valid email", () => {
-  const check = (value: string) => new EmailValidations({}).validate(value, enabled).isValid;
+  const check = (value: string) => new EmailValidations({}).validate(value, enabled).result;
 
   it.each([
     "ada@example.com",
@@ -97,7 +97,7 @@ describe("EmailValidations: the browser's definition of a valid email", () => {
 });
 
 describe("UrlValidations: an absolute URL", () => {
-  const check = (value: string) => new UrlValidations({}).validate(value, enabled).isValid;
+  const check = (value: string) => new UrlValidations({}).validate(value, enabled).result;
 
   it.each([
     "https://example.com",

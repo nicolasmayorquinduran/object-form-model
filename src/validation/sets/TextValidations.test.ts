@@ -14,7 +14,7 @@ const validate = (rules: TextRules, value: string, context = enabled) =>
 describe("TextValidations", () => {
   describe("without rules", () => {
     it.each(["", "hello"])("has nothing to evaluate for %j", (value) => {
-      expect(validate({}, value)).toEqual({ isValid: NotApplicable, errorsState: {} });
+      expect(validate({}, value)).toEqual({ result: NotApplicable, errorsState: {} });
     });
   });
 
@@ -23,21 +23,21 @@ describe("TextValidations", () => {
 
     it("fails when the value is empty", () => {
       expect(validate(rules, "")).toEqual({
-        isValid: Invalid,
-        errorsState: { required: { type: "valueMissing", isValid: Invalid, message: "Tell us your name" } },
+        result: Invalid,
+        errorsState: { required: { type: "valueMissing", result: Invalid, message: "Tell us your name" } },
       });
     });
 
     it("passes when there is a value", () => {
-      expect(validate(rules, "Ada").errorsState.required?.isValid).toBe(Valid);
+      expect(validate(rules, "Ada").errorsState.required?.result).toBe(Valid);
     });
 
     it("counts spaces as a value, as the browser does", () => {
-      expect(validate(rules, "  ").errorsState.required?.isValid).toBe(Valid);
+      expect(validate(rules, "  ").errorsState.required?.result).toBe(Valid);
     });
 
     it("accepts an empty value when its parameter is false", () => {
-      expect(validate({ required: { parameter: false } }, "").errorsState.required?.isValid).toBe(Valid);
+      expect(validate({ required: { parameter: false } }, "").errorsState.required?.result).toBe(Valid);
     });
   });
 
@@ -51,7 +51,7 @@ describe("TextValidations", () => {
     ])("%j is %s", (value, expected) => {
       expect(validate(rules, value).errorsState.minLength).toEqual({
         type: "tooShort",
-        isValid: expected,
+        result: expected,
         message: "Too short",
       });
     });
@@ -67,24 +67,24 @@ describe("TextValidations", () => {
     ])("%j is %s", (value, expected) => {
       expect(validate(rules, value).errorsState.maxLength).toEqual({
         type: "tooLong",
-        isValid: expected,
+        result: expected,
         message: "Too long",
       });
     });
 
     it("measures like `string.length`, as the browser does: an emoji can count as 2", () => {
-      expect(validate({ maxLength: { parameter: 1 } }, "😀").errorsState.maxLength?.isValid).toBe(Invalid);
+      expect(validate({ maxLength: { parameter: 1 } }, "😀").errorsState.maxLength?.result).toBe(Invalid);
     });
   });
 
   describe("pattern", () => {
     const check = (parameter: string, value: string) =>
-      validate({ pattern: { parameter } }, value).errorsState.pattern?.isValid;
+      validate({ pattern: { parameter } }, value).errorsState.pattern?.result;
 
     it("reports a mismatch with its message", () => {
       expect(validate({ pattern: { parameter: "[0-9]+", message: "Digits only" } }, "abc").errorsState.pattern).toEqual({
         type: "patternMismatch",
-        isValid: Invalid,
+        result: Invalid,
         message: "Digits only",
       });
     });
@@ -113,47 +113,47 @@ describe("TextValidations", () => {
 
   describe("empty optional field", () => {
     it("passes: every rule except `required` is NotApplicable", () => {
-      const { isValid, errorsState } = validate(
+      const { result, errorsState } = validate(
         { minLength: { parameter: 3 }, maxLength: { parameter: 5 }, pattern: { parameter: "[0-9]+" } },
         "",
       );
-      expect(isValid).toBe(NotApplicable);
-      expect(errorsState.minLength?.isValid).toBe(NotApplicable);
-      expect(errorsState.maxLength?.isValid).toBe(NotApplicable);
-      expect(errorsState.pattern?.isValid).toBe(NotApplicable);
+      expect(result).toBe(NotApplicable);
+      expect(errorsState.minLength?.result).toBe(NotApplicable);
+      expect(errorsState.maxLength?.result).toBe(NotApplicable);
+      expect(errorsState.pattern?.result).toBe(NotApplicable);
     });
 
     it("reports only `required` when the field is required", () => {
-      const { isValid, errorsState } = validate({ required: { parameter: true }, minLength: { parameter: 3 } }, "");
-      expect(isValid).toBe(Invalid);
-      expect(errorsState.required?.isValid).toBe(Invalid);
-      expect(errorsState.minLength?.isValid).toBe(NotApplicable);
+      const { result, errorsState } = validate({ required: { parameter: true }, minLength: { parameter: 3 } }, "");
+      expect(result).toBe(Invalid);
+      expect(errorsState.required?.result).toBe(Invalid);
+      expect(errorsState.minLength?.result).toBe(NotApplicable);
     });
   });
 
   describe("disabled field", () => {
     it.each(["", "a"])("is not validated for %j", (value) => {
-      const { isValid, errorsState } = validate(
+      const { result, errorsState } = validate(
         { required: { parameter: true }, minLength: { parameter: 3 } },
         value,
         disabled,
       );
-      expect(isValid).toBe(NotApplicable);
-      expect(errorsState.required?.isValid).toBe(NotApplicable);
-      expect(errorsState.minLength?.isValid).toBe(NotApplicable);
+      expect(result).toBe(NotApplicable);
+      expect(errorsState.required?.result).toBe(NotApplicable);
+      expect(errorsState.minLength?.result).toBe(NotApplicable);
     });
   });
 
   describe("several rules", () => {
     it("is Invalid when one fails, and still reports the ones that pass", () => {
-      const { isValid, errorsState } = validate(
+      const { result, errorsState } = validate(
         { required: { parameter: true }, minLength: { parameter: 8 }, pattern: { parameter: "[a-z]+" } },
         "short",
       );
-      expect(isValid).toBe(Invalid);
-      expect(errorsState.required?.isValid).toBe(Valid);
-      expect(errorsState.minLength?.isValid).toBe(Invalid);
-      expect(errorsState.pattern?.isValid).toBe(Valid);
+      expect(result).toBe(Invalid);
+      expect(errorsState.required?.result).toBe(Valid);
+      expect(errorsState.minLength?.result).toBe(Invalid);
+      expect(errorsState.pattern?.result).toBe(Valid);
     });
 
     it("contains only the configured rules, with no built-in `type` check", () => {

@@ -114,7 +114,7 @@ const form = createTypedForm<User>()({
 
 // In an event handler
 const next = form.updateField("age", inputElement); // a new form; `form` is unchanged
-next.controls.age.validationState.isValid;          // ValidationResultEnum
+next.controls.age.validationState.result;           // ValidationResultEnum
 next.getPayload();                                  // User | undefined
 ```
 
@@ -235,7 +235,7 @@ The immutable state of one field. It doesn't know about `Payload`.
 |---|---|
 | `name`, `kind` | the payload key and the declared kind |
 | `validators` | the kind's validation set, created with this field's rules (see [Validation context](#validation-context)) |
-| `validationState` | `{ isValid, errorsState, customErrors }` |
+| `validationState` | `{ result, errorsState, customErrors }` |
 | `value`, `initialValue`, `hasChanged` | see [Values](#values) |
 | `isTouched`, `isFocused`, `isDisabled` | interaction state, plus `disabled` from the snapshot |
 | `attributes` | `{ name, type, multiple, required, minLength, … }` as plain data, for framework hooks to spread |
@@ -250,10 +250,10 @@ The immutable state of one field. It doesn't know about `Payload`.
 
 | Member | Description |
 |---|---|
-| `isValid` | `ValidationResultEnum` combining every field |
+| `result` | `ValidationResultEnum` combining every field |
 | `isTouched`, `hasChanged` | `true` when at least one field is |
 | `controls` | one control per field, typed by its kind |
-| `getPayload()` | the complete `Payload`; `undefined` only when `isValid` is `Invalid` |
+| `getPayload()` | the complete `Payload`; `undefined` only when `result` is `Invalid` |
 | `getPartialPayload()` | always an object; invalid and disabled fields are `undefined` |
 | `updateField(field, element)` | reads the element with its tag's adapter and updates that control |
 | `removeElement(field, element?)` | the framework unmounted an element |
