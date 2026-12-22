@@ -434,6 +434,7 @@ The library throws only for mistakes in the app or in the framework integration.
 
 | Error | Thrown when | Data |
 |---|---|---|
+| `InvalidLimitError` | the `min` or `max` of a time field isn't a real date or time in the input's own format | `limit` |
 | `InvalidPatternError` | a `pattern` rule isn't a valid regular expression | `pattern` |
 | `InvalidStepError` | a `step` rule isn't a finite number greater than 0 | `step` |
 | `KindMismatchError` | the element isn't of the kind its field declares | `field`, `kind`, `received` |

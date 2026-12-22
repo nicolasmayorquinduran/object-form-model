@@ -2,6 +2,7 @@ import type { ElementKind } from "./element/types";
 
 /** Identifies each error the library throws. Stable: safe to log, or to compare with. */
 export enum FormModelErrorCode {
+  InvalidLimit = "InvalidLimit",
   InvalidPattern = "InvalidPattern",
   InvalidStep = "InvalidStep",
   KindMismatch = "KindMismatch",
@@ -14,6 +15,16 @@ export enum FormModelErrorCode {
  */
 export abstract class FormModelError extends Error {
   abstract readonly code: FormModelErrorCode;
+}
+
+/** The `min` or `max` of a time field is not a real date or time in the input's own format. */
+export class InvalidLimitError extends FormModelError {
+  override readonly name = "InvalidLimitError";
+  readonly code = FormModelErrorCode.InvalidLimit;
+
+  constructor(readonly limit: string) {
+    super(`The limit "${limit}" is not a valid date or time. Write it as the input does, for example "2024-01-31" or "08:30".`);
+  }
 }
 
 /** A `pattern` rule is not a valid regular expression. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { InvalidStepError } from "../../errors";
+import { InvalidLimitError, InvalidStepError } from "../../errors";
 import { ValidationResultEnum, type ValidationContext } from "../types";
 import { TimeValidations, type TimeRules } from "./TimeValidations";
 
@@ -82,6 +82,37 @@ describe("TimeValidations", () => {
 
     it("treat 08:30 and 08:30:00 as the same time", () => {
       const { errorsState } = validate({ min: { parameter: "08:30:00" }, max: { parameter: "08:30:00" } }, "08:30");
+      expect(errorsState.min?.result).toBe(Valid);
+      expect(errorsState.max?.result).toBe(Valid);
+    });
+  });
+
+  describe("badly written min or max", () => {
+    it.each([
+      { limit: "31/01/2024", reason: "not the input's format" },
+      { limit: "2024-1-5", reason: "the zeros are missing" },
+      { limit: "", reason: "it is empty" },
+      { limit: "2024-02-30", reason: "February has no day 30" },
+      { limit: "2023-02-29", reason: "2023 is not a leap year" },
+      { limit: "24:00", reason: "the last hour is 23" },
+      { limit: "2024-01-31T08:60", reason: "the last minute is 59" },
+      { limit: "2024-13", reason: "there is no month 13" },
+      { limit: "2023-W53", reason: "2023 has 52 weeks" },
+    ])("throws InvalidLimitError for $limit: $reason", ({ limit }) => {
+      const error = expect.objectContaining({ limit });
+      expect(() => validate({ min: { parameter: limit } }, "2024-01-31")).toThrow(InvalidLimitError);
+      expect(() => validate({ min: { parameter: limit } }, "2024-01-31")).toThrow(error);
+      expect(() => validate({ max: { parameter: limit } }, "2024-01-31")).toThrow(InvalidLimitError);
+      expect(() => validate({ max: { parameter: limit } }, "2024-01-31")).toThrow(error);
+    });
+
+    it("throws even if the field is empty", () => {
+      expect(() => validate({ min: { parameter: "31/01/2024" } }, "")).toThrow(InvalidLimitError);
+      expect(() => validate({ max: { parameter: "31/01/2024" } }, "")).toThrow(InvalidLimitError);
+    });
+
+    it.each(["2024-02-29", "2020-W53", "23:59:59", "08:30:00.5"])("accepts %s, which is real", (limit) => {
+      const { errorsState } = validate({ min: { parameter: limit }, max: { parameter: limit } }, limit);
       expect(errorsState.min?.result).toBe(Valid);
       expect(errorsState.max?.result).toBe(Valid);
     });

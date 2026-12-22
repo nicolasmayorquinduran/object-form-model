@@ -3,6 +3,7 @@ import { ElementKind } from "./element/types";
 import {
   FormModelError,
   FormModelErrorCode,
+  InvalidLimitError,
   InvalidPatternError,
   InvalidStepError,
   KindMismatchError,
@@ -11,6 +12,7 @@ import {
 
 describe("library errors", () => {
   it.each([
+    [new InvalidLimitError("31/01/2024"), InvalidLimitError, FormModelErrorCode.InvalidLimit],
     [new InvalidPatternError("[0-9"), InvalidPatternError, FormModelErrorCode.InvalidPattern],
     [new InvalidStepError(0), InvalidStepError, FormModelErrorCode.InvalidStep],
     [new KindMismatchError("email", ElementKind.Email, 'type="text"'), KindMismatchError, FormModelErrorCode.KindMismatch],
@@ -21,6 +23,12 @@ describe("library errors", () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.code).toBe(code);
     expect(error.name).toBe(ErrorClass.name);
+  });
+
+  it("InvalidLimitError says which limit is wrong", () => {
+    const error = new InvalidLimitError("31/01/2024");
+    expect(error.limit).toBe("31/01/2024");
+    expect(error.message).toContain("31/01/2024");
   });
 
   it("InvalidPatternError says which pattern is wrong", () => {
