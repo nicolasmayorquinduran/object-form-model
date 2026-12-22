@@ -354,7 +354,7 @@ Limits are written as strings in the input's own HTML format (`"2024-01-31"`, `"
 |---|---|
 | `required` | not empty |
 | `min` / `max` | the value is within the bound. For `time`, `min > max` is an overnight range: valid when `value >= min` **or** `value <= max`. A value outside it fails both rules, as in the browser. |
-| `step` | aligned to the step from `min`. Checked only when configured. |
+| `step` | aligned to the step from `min`. Without `min`, it counts from the browser's default: `1970-01-01`, `00:00`, `1970-01` or `1970-W01`. Checked only when configured. |
 | `type` (built in) | `!badInput` |
 
 #### `BooleanValidations` — single checkbox
