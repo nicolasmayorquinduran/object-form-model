@@ -3,7 +3,7 @@ import { InvalidPatternError } from "../../errors";
 import { ValidationResultEnum, type ValidationContext } from "../types";
 import { TextValidations, type TextRules } from "./TextValidations";
 
-const { Valid, Invalid, NotApplicable, Undefined } = ValidationResultEnum;
+const { Valid, Invalid, NotApplicable } = ValidationResultEnum;
 
 const enabled: ValidationContext = { disabled: false };
 const disabled: ValidationContext = { disabled: true };
@@ -14,7 +14,7 @@ const validate = (rules: TextRules, value: string, context = enabled) =>
 describe("TextValidations", () => {
   describe("without rules", () => {
     it.each(["", "hello"])("has nothing to evaluate for %j", (value) => {
-      expect(validate({}, value)).toEqual({ isValid: Undefined, errorsState: {} });
+      expect(validate({}, value)).toEqual({ isValid: NotApplicable, errorsState: {} });
     });
   });
 

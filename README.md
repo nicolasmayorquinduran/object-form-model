@@ -283,10 +283,9 @@ Submitting is out of scope: the app or framework sends `getPayload()` however it
 |---|---|
 | `Valid` | evaluated and passed |
 | `Invalid` | evaluated and failed |
-| `NotApplicable` | doesn't apply now: the field is disabled, or it's empty and the rule isn't `required` |
-| `Undefined` | nothing was configured |
+| `NotApplicable` | nothing to check: the field is disabled, it's empty and the rule isn't `required`, or no rules are configured |
 
-Results combine with the precedence **`Invalid > Valid > NotApplicable > Undefined`**, both when a control combines its rules and when the form combines its fields. `NotApplicable` and `Undefined` count as passing.
+Results combine with the precedence **`Invalid > Valid > NotApplicable`**, both when a control combines its rules and when the form combines its fields. `NotApplicable` counts as passing.
 
 ### Browser semantics
 

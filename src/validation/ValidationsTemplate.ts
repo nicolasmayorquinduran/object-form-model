@@ -12,7 +12,7 @@ import type { BuiltInValidationStrategy, StrategiesFor, ValidationStrategy } fro
  * 4. With `badInput` there is no readable value to check: only `required` (which passes) and `type`
  *    (which fails) are evaluated, and every other rule is `NotApplicable`.
  * 5. Otherwise each configured rule, and every built-in check, is `Valid` or `Invalid`.
- * 6. Overall result: `Invalid > Valid > NotApplicable > Undefined`.
+ * 6. Overall result: `Invalid > Valid > NotApplicable`.
  *
  * `errorsState` contains only configured rules and built-in checks.
  */
@@ -52,10 +52,10 @@ export abstract class ValidationsTemplate<Rules, Value> {
   }
 }
 
-/** `Invalid > Valid > NotApplicable > Undefined`. */
+/** `Invalid > Valid > NotApplicable`. With no results to combine, `NotApplicable`. */
 export function combineResults(results: readonly ValidationResultEnum[]): ValidationResultEnum {
-  const { Invalid, Valid, NotApplicable, Undefined } = ValidationResultEnum;
-  return [Invalid, Valid, NotApplicable].find((result) => results.includes(result)) ?? Undefined;
+  const { Invalid, Valid, NotApplicable } = ValidationResultEnum;
+  return [Invalid, Valid].find((result) => results.includes(result)) ?? NotApplicable;
 }
 
 export type ValidationsConstructor<Rules, Value> = new (rules: Rules) => ValidationsTemplate<Rules, Value>;

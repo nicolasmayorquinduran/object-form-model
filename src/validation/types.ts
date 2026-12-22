@@ -1,16 +1,17 @@
 /**
  * Outcome of a rule, a field or a form. Results combine with the precedence
- * `Invalid > Valid > NotApplicable > Undefined`, at every level.
+ * `Invalid > Valid > NotApplicable`, at every level.
  */
 export enum ValidationResultEnum {
   /** Evaluated and passed. */
   Valid = "Valid",
   /** Evaluated and failed. */
   Invalid = "Invalid",
-  /** Does not apply now: the field is disabled, or it is empty and the rule is not `required`. */
+  /**
+   * Nothing to check: the field is disabled, it is empty and the rule is not `required`, or no rules
+   * are configured.
+   */
   NotApplicable = "NotApplicable",
-  /** Nothing was configured to evaluate. */
-  Undefined = "Undefined",
 }
 
 /** Error kinds, named after the browser's `ValidityState` keys. */

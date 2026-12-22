@@ -71,7 +71,7 @@ export abstract class FormControl<Kind extends ElementKind> {
     return this.state.initialValue ?? this.value;
   }
 
-  /** Rules and custom rules combined: `Invalid > Valid > NotApplicable > Undefined`. */
+  /** Rules and custom rules combined: `Invalid > Valid > NotApplicable`. */
   get validationState(): ValidationsState<RuleKeyFor<Kind>> {
     const rules = this.validators.validate(this.value, this.context);
     const customErrors: Record<string, ErrorState> = {};
