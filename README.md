@@ -91,7 +91,6 @@ const form = createTypedForm<User>()({
     },
     role: {
       kind: ElementKind.Select,
-      canDisable: true, // allowed because User["role"] accepts undefined
       toPayload: (role) => role || undefined,
     },
     password: {
@@ -157,7 +156,6 @@ interface FieldConfig<Payload, K, Kind> {
   toPayload(value: ControlValueFor<Kind>): Payload[K]; // required: converts the value to the DTO's type
   rules?: RulesFor<Kind>;                            // only the rules of this kind's validation set
   customRules?: CustomRule<Payload, K, Kind>[];      // custom and cross-field rules
-  canDisable?: boolean;                              // only when Payload[K] accepts undefined
 }
 // With `array: true`, the field repeats its kind: see Array fields
 ```
@@ -179,7 +177,7 @@ Each kind declares one plain value type in the `kinds` list (`ControlValueFor<Ki
 | select:multiple | `readonly string[]` |
 | any array field | `readonly { key, value }[]` (see [Array fields](#array-fields)) |
 
-- **`initialValue` is inferred.** It's whatever `patchValue` last set. If `patchValue` was never called, it's the first snapshot taken from the element.
+- **`initialValue` is inferred.** It's whatever `patchValue` last set. If `patchValue` was never called, it's the first snapshot taken from the element. If `setValue` is called before any element is read, the initial value stays empty, so it counts as a change.
 - **`hasChanged`** compares the current value with `initialValue` (shallow comparison).
 - **`reset()`** restores `initialValue` and clears `isTouched`.
 
@@ -286,7 +284,7 @@ The immutable state of one field. It doesn't know about `Payload`.
 | `isTouched`, `hasChanged` | `true` when at least one field is |
 | `controls` | one control per field, typed by its kind (a `FormArrayControl` for array fields) |
 | `getPayload()` | the complete `Payload`; `undefined` only when `result` is `Invalid` |
-| `getPartialPayload()` | always an object; invalid and disabled fields are `undefined` |
+| `getPartialPayload()` | always an object; invalid fields are `undefined` |
 | `updateField(field, element)` | reads the element with its tag's adapter and updates that control |
 | `removeElement(field, element?)` | the framework unmounted an element |
 | `addItem(field, key, value?)` / `removeItem(field, key)` | only for [array fields](#array-fields) |
@@ -324,7 +322,7 @@ Results combine with the precedence **`Invalid > Valid > NotApplicable`**, both 
 
 ### Browser semantics
 
-1. **Disabled** fields aren't validated (`NotApplicable`), don't block the form, and are `undefined` in the payload. A field can only be disabled if it declares `canDisable: true`, which compiles only when its payload type accepts `undefined`. Otherwise `updateField` throws an `UnexpectedDisabledError`.
+1. **Disabled** fields aren't validated (`NotApplicable`) and don't block the form. Unlike in a native form submission, they keep their value in the payload, so disabling every field while submitting loses nothing. That value hasn't been validated.
 2. **`required` is always evaluated.**
 3. **Empty optional fields pass.** When a field is empty, every rule except `required` is `NotApplicable`, built-in checks included.
 4. **Unreadable input reports only `type`.** With `badInput` (the user typed `1e` in a number field), `required` passes, `type` fails, and every other rule is `NotApplicable`.
@@ -435,7 +433,7 @@ interface CustomRule<Payload, K, Kind> {
 
 - They return the enum, so a rule can say "doesn't apply right now" (`NotApplicable`).
 - They **run even when the field is empty**, which makes conditionally required fields possible. They're `NotApplicable` when the field is disabled.
-- They receive the payload value (`toPayload(value)`) of every other field, **even when that field is invalid**. It's `undefined` only when that field is disabled.
+- They receive the payload value (`toPayload(value)`) of every other field, **even when that field is invalid or disabled**.
 - Their results go into `customErrors`, with `type: "customError"` (the browser's `ValidityState` key for custom checks).
 - Every custom rule **re-runs after any value change** in the form. The form caches each field's payload value, so `toPayload` isn't called again for fields that didn't change. Cycles are safe: rules receive values, not validation results.
 
@@ -469,7 +467,6 @@ The library throws only for mistakes in the app or in the framework integration.
 | `InvalidPatternError` | a `pattern` rule isn't a valid regular expression | `pattern` |
 | `InvalidStepError` | a `step` rule isn't a finite number greater than 0 | `step` |
 | `KindMismatchError` | the element isn't of the kind its field declares | `field`, `kind`, `received` |
-| `UnexpectedDisabledError` | an element is disabled, but its field doesn't declare `canDisable: true` | `field` |
 
 ```ts
 try {

@@ -118,8 +118,7 @@ export abstract class FormControl<Kind extends ElementKind> {
   /**
    * Takes a new snapshot of an element. The first one sets `initialValue` unless `patchValue`
    * already did. Groups match the adapter to an option by `value`, and append unknown values.
-   * Throws when the snapshot's `type`/`multiple` does not match the declared kind, or when it
-   * arrives disabled and the field cannot be disabled.
+   * Throws when the snapshot's `type`/`multiple` does not match the declared kind.
    */
   update(_adapter: AdapterFor<Kind>): this {
     throw new Error("Not implemented");

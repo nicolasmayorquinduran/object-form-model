@@ -22,7 +22,7 @@ import type {
  * - **Commands** act through the controls' adapters and never change state.
  *
  * No field is ever excluded: a required field is always validated, and an optional field is
- * validated once it has a value. Disabled is the only exception (see `FieldConfig.canDisable`).
+ * validated once it has a value. A disabled field is not validated, but keeps its value in the payload.
  * After any value change, every custom rule re-runs with the other fields' payload values. The form
  * caches each control's payload value, so `toPayload` is not called again for unchanged fields.
  *
@@ -58,7 +58,7 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Fields extends F
     throw new Error("Not implemented");
   }
 
-  /** Always an object: invalid and disabled fields are `undefined`. */
+  /** Always an object: invalid fields are `undefined`. */
   getPartialPayload(): PartialPayload<Payload> {
     throw new Error("Not implemented");
   }

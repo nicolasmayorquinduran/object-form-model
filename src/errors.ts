@@ -7,7 +7,6 @@ export enum FormModelErrorCode {
   InvalidPattern = "InvalidPattern",
   InvalidStep = "InvalidStep",
   KindMismatch = "KindMismatch",
-  UnexpectedDisabled = "UnexpectedDisabled",
 }
 
 /**
@@ -70,15 +69,5 @@ export class KindMismatchError extends FormModelError {
     readonly received: string,
   ) {
     super(`The field "${field}" is declared as "${kind}", but its element has ${received}.`);
-  }
-}
-
-/** An element arrived disabled, but its field does not declare `canDisable: true`. */
-export class UnexpectedDisabledError extends FormModelError {
-  override readonly name = "UnexpectedDisabledError";
-  readonly code = FormModelErrorCode.UnexpectedDisabled;
-
-  constructor(readonly field: string) {
-    super(`The element of "${field}" is disabled, but the field does not declare "canDisable: true".`);
   }
 }

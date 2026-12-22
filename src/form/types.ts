@@ -6,7 +6,7 @@ import type { ArrayItem, ArrayRules } from "../control/types";
 import type { ItemKey, ValidationResultEnum } from "../validation/types";
 import type { ControlValueFor, RulesFor, TagFor } from "../kind/types";
 
-/** Payload values of every other field. A field that can be disabled already accepts `undefined`. */
+/** Payload values of every other field. */
 export type DependencyValues<Payload, K extends keyof Payload> = {
   readonly [D in Exclude<keyof Payload, K>]: Payload[D];
 };
@@ -15,7 +15,7 @@ export type DependencyValues<Payload, K extends keyof Payload> = {
  * A custom (and optionally cross-field) rule. It runs even when the field is empty, which is
  * what makes conditional rules possible, and it is `NotApplicable` when the field is disabled.
  * It re-runs after any value change in the form. `dependencies` holds the payload value of every
- * other field, even when that field is invalid; a disabled field is `undefined`.
+ * other field, even when that field is invalid or disabled.
  */
 export interface CustomRule<Payload, K extends keyof Payload, Kind extends ElementKind> {
   /** Key of its entry in the control's `customErrors`. */
@@ -23,9 +23,6 @@ export interface CustomRule<Payload, K extends keyof Payload, Kind extends Eleme
   validate(value: ControlValueFor<Kind>, dependencies: DependencyValues<Payload, K>): ValidationResultEnum;
   readonly message?: string;
 }
-
-/** `canDisable: true` compiles only when the payload type of the field accepts `undefined`. */
-export type CanDisable<Payload, K extends keyof Payload> = undefined extends Payload[K] ? boolean : false;
 
 export interface FieldConfig<Payload, K extends keyof Payload, Kind extends ElementKind> {
   readonly kind: Kind;
@@ -37,12 +34,6 @@ export interface FieldConfig<Payload, K extends keyof Payload, Kind extends Elem
   /** Only the rules of this kind's validation set. */
   readonly rules?: RulesFor<Kind>;
   readonly customRules?: readonly CustomRule<Payload, K, Kind>[];
-  /**
-   * Declares that this field's element may be disabled. A disabled field is `NotApplicable`, does
-   * not block the form, and is `undefined` in the payload. If an element arrives disabled without
-   * this flag, `updateField` throws.
-   */
-  readonly canDisable?: CanDisable<Payload, K>;
 }
 
 /** A custom rule about the whole list of an array field. */
@@ -63,7 +54,6 @@ export interface ArrayFieldConfig<Payload, K extends keyof Payload, Kind extends
   /** The rules of the list: how many items must have a value. */
   readonly arrayRules?: ArrayRules;
   readonly customRules?: readonly ArrayFieldCustomRule<Payload, K, Kind>[];
-  readonly canDisable?: CanDisable<Payload, K>;
 }
 
 /** Union over every kind, discriminated by `kind` and `array`. */

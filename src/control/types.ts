@@ -19,8 +19,6 @@ export interface ControlInit<Kind extends ElementKind> {
   /** The payload key, used as the element's `name`. */
   readonly name: string;
   readonly customRules: readonly ControlCustomRule<Kind>[];
-  /** When false, an element that arrives disabled is a wiring error and `update` throws. */
-  readonly canDisable: boolean;
 }
 
 /** Everything that changes between copies of a control. */
@@ -76,5 +74,4 @@ export interface ArrayControlInit<Kind extends ItemKind> {
   /** The rules of the list. */
   readonly arrayRules: ArrayRules;
   readonly customRules: readonly ArrayCustomRule<Kind>[];
-  readonly canDisable: boolean;
 }
