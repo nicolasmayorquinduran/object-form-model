@@ -3,6 +3,7 @@ import { ElementKind } from "./element/types";
 import {
   FormModelError,
   FormModelErrorCode,
+  InvalidAcceptError,
   InvalidLimitError,
   InvalidPatternError,
   InvalidStepError,
@@ -12,6 +13,7 @@ import {
 
 describe("library errors", () => {
   it.each([
+    [new InvalidAcceptError("pdf"), InvalidAcceptError, FormModelErrorCode.InvalidAccept],
     [new InvalidLimitError("31/01/2024"), InvalidLimitError, FormModelErrorCode.InvalidLimit],
     [new InvalidPatternError("[0-9"), InvalidPatternError, FormModelErrorCode.InvalidPattern],
     [new InvalidStepError(0), InvalidStepError, FormModelErrorCode.InvalidStep],
@@ -23,6 +25,12 @@ describe("library errors", () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.code).toBe(code);
     expect(error.name).toBe(ErrorClass.name);
+  });
+
+  it("InvalidAcceptError says which list is wrong", () => {
+    const error = new InvalidAcceptError("image/*, pdf");
+    expect(error.accept).toBe("image/*, pdf");
+    expect(error.message).toContain("image/*, pdf");
   });
 
   it("InvalidLimitError says which limit is wrong", () => {

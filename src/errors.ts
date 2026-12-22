@@ -2,6 +2,7 @@ import type { ElementKind } from "./element/types";
 
 /** Identifies each error the library throws. Stable: safe to log, or to compare with. */
 export enum FormModelErrorCode {
+  InvalidAccept = "InvalidAccept",
   InvalidLimit = "InvalidLimit",
   InvalidPattern = "InvalidPattern",
   InvalidStep = "InvalidStep",
@@ -15,6 +16,16 @@ export enum FormModelErrorCode {
  */
 export abstract class FormModelError extends Error {
   abstract readonly code: FormModelErrorCode;
+}
+
+/** An item of an `accept` rule is not a MIME type, a group such as `image/*`, or an extension with its dot. */
+export class InvalidAcceptError extends FormModelError {
+  override readonly name = "InvalidAcceptError";
+  readonly code = FormModelErrorCode.InvalidAccept;
+
+  constructor(readonly accept: string) {
+    super(`The accept list "${accept}" is not valid. Separate its items with commas, and write each one like "application/pdf", "image/*" or ".pdf".`);
+  }
 }
 
 /** The `min` or `max` of a time field is not a real date or time in the input's own format. */

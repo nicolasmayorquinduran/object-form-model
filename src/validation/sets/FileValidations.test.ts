@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { InvalidPatternError } from "../../errors";
+import { InvalidAcceptError, InvalidPatternError } from "../../errors";
 import { ValidationResultEnum, type ValidationContext } from "../types";
 import { FileValidations, type FileRules } from "./FileValidations";
 
@@ -103,6 +103,32 @@ describe("FileValidations", () => {
       const unknownType = file("photo.png", "");
       expect(check({ accept: ".png", files: [unknownType] })).toBe(Valid);
       expect(check({ accept: "image/*", files: [unknownType] })).toBe(Invalid);
+    });
+
+    it.each([
+      { accept: "pdf", reason: "the dot is missing" },
+      { accept: "image/*, pdf", reason: "one item of the list is wrong" },
+      { accept: "image/* .pdf", reason: "the comma is missing" },
+      { accept: "image/*,", reason: "the last item is empty" },
+      { accept: "", reason: "it is empty" },
+      { accept: ".", reason: "the extension is empty" },
+      { accept: "image/", reason: "the type is incomplete" },
+      { accept: "*/*", reason: "to accept every file, leave the rule out" },
+    ])("throws InvalidAcceptError for $accept: $reason", ({ accept }) => {
+      expect(() => check({ accept, files: [photo] })).toThrow(InvalidAcceptError);
+      expect(() => check({ accept, files: [photo] })).toThrow(expect.objectContaining({ accept }));
+    });
+
+    it("throws InvalidAcceptError even if the field is empty", () => {
+      expect(() => check({ accept: "pdf", files: [] })).toThrow(InvalidAcceptError);
+    });
+
+    it.each([
+      { accept: ".tar.gz", accepted: file("backup.tar.gz", "application/gzip") },
+      { accept: "image/svg+xml", accepted: file("logo.svg", "image/svg+xml") },
+      { accept: "application/vnd.ms-excel", accepted: file("budget.xls", "application/vnd.ms-excel") },
+    ])("allows less common items such as $accept", ({ accept, accepted }) => {
+      expect(check({ accept, files: [accepted] })).toBe(Valid);
     });
   });
 
