@@ -435,6 +435,7 @@ The library throws only for mistakes in the app or in the framework integration.
 | Error | Thrown when | Data |
 |---|---|---|
 | `InvalidPatternError` | a `pattern` rule isn't a valid regular expression | `pattern` |
+| `InvalidStepError` | a `step` rule isn't a finite number greater than 0 | `step` |
 | `KindMismatchError` | the element isn't of the kind its field declares | `field`, `kind`, `received` |
 | `UnexpectedDisabledError` | an element is disabled, but its field doesn't declare `canDisable: true` | `field` |
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { InvalidStepError } from "../../errors";
 import { ValidationResultEnum, type ValidationContext } from "../types";
 import { NumberValidations, type NumberRules } from "./NumberValidations";
 
@@ -145,6 +146,17 @@ describe("NumberValidations", () => {
       expect(check({ value: 19.99, step: 0.01 })).toBe(Valid);
       expect(check({ value: 0.35, step: 0.1 })).toBe(Invalid);
     });
+
+    it.each([0, -5, NaN, Infinity])(
+      "throws InvalidStepError when the step is %d, even if the field is empty",
+      (step) => {
+        expect(() => check({ value: 10, step })).toThrow(InvalidStepError);
+        expect(() => check({ value: NaN, step })).toThrow(InvalidStepError);
+        expect(() => check({ value: 10, step })).toThrow(
+          expect.objectContaining({ step }),
+        );
+      },
+    );
 
     it("is not checked unless it is configured: decimals pass, unlike in the browser", () => {
       const { result, errorsState } = validate({}, 1.5);

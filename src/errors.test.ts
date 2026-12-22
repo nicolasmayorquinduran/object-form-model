@@ -4,6 +4,7 @@ import {
   FormModelError,
   FormModelErrorCode,
   InvalidPatternError,
+  InvalidStepError,
   KindMismatchError,
   UnexpectedDisabledError,
 } from "./errors";
@@ -11,6 +12,7 @@ import {
 describe("library errors", () => {
   it.each([
     [new InvalidPatternError("[0-9"), InvalidPatternError, FormModelErrorCode.InvalidPattern],
+    [new InvalidStepError(0), InvalidStepError, FormModelErrorCode.InvalidStep],
     [new KindMismatchError("email", ElementKind.Email, 'type="text"'), KindMismatchError, FormModelErrorCode.KindMismatch],
     [new UnexpectedDisabledError("age"), UnexpectedDisabledError, FormModelErrorCode.UnexpectedDisabled],
   ])("%s can be caught by its class, by the base class, or by its code", (error, ErrorClass, code) => {
@@ -25,6 +27,12 @@ describe("library errors", () => {
     const error = new InvalidPatternError("[0-9");
     expect(error.pattern).toBe("[0-9");
     expect(error.message).toContain("[0-9");
+  });
+
+  it("InvalidStepError says which step is wrong", () => {
+    const error = new InvalidStepError(-5);
+    expect(error.step).toBe(-5);
+    expect(error.message).toContain("-5");
   });
 
   it("KindMismatchError says which field, what it declares and what it received", () => {

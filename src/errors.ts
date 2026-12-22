@@ -3,6 +3,7 @@ import type { ElementKind } from "./element/types";
 /** Identifies each error the library throws. Stable: safe to log, or to compare with. */
 export enum FormModelErrorCode {
   InvalidPattern = "InvalidPattern",
+  InvalidStep = "InvalidStep",
   KindMismatch = "KindMismatch",
   UnexpectedDisabled = "UnexpectedDisabled",
 }
@@ -22,6 +23,16 @@ export class InvalidPatternError extends FormModelError {
 
   constructor(readonly pattern: string) {
     super(`The pattern "${pattern}" is not a valid regular expression.`);
+  }
+}
+
+/** A `step` rule is not a finite number greater than 0. */
+export class InvalidStepError extends FormModelError {
+  override readonly name = "InvalidStepError";
+  readonly code = FormModelErrorCode.InvalidStep;
+
+  constructor(readonly step: number) {
+    super(`The step ${step} is not valid: it must be a finite number greater than 0.`);
   }
 }
 
