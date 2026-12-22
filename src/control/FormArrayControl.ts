@@ -87,7 +87,7 @@ export class FormArrayControl<Kind extends ItemKind> {
 
   /**
    * Takes a new snapshot of an item's element. An unknown key adds the item, and also adds it to
-   * `initialValue` unless `patchValue` was called: that is how a list of checkboxes is first read.
+   * `initialValue` unless `patchValue` or `setInitialValue` was called: that is how a list of checkboxes is first read.
    */
   update(_key: ItemKey, _adapter: AdapterFor<Kind>): this {
     throw new Error("Not implemented");
@@ -103,7 +103,13 @@ export class FormArrayControl<Kind extends ItemKind> {
     throw new Error("Not implemented");
   }
 
+  /** Replaces the whole list and `initialValue`. */
   patchValue(_value: readonly ArrayItem<Kind>[]): this {
+    throw new Error("Not implemented");
+  }
+
+  /** New `initialValue`. Never changes the items. */
+  setInitialValue(_value: readonly ArrayItem<Kind>[]): this {
     throw new Error("Not implemented");
   }
 

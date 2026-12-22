@@ -42,10 +42,22 @@ const noElement = new ElementAdapter(emptySnapshot);
 const handle: ElementHandle = { focus: () => {}, blur: () => {} };
 
 const emptyElement = new ElementAdapter(emptySnapshot, handle);
-const adaElement = new ElementAdapter({ ...emptySnapshot, value: "ada" }, handle);
-const graceElement = new ElementAdapter({ ...emptySnapshot, value: "grace" }, handle);
-const adminElement = new ElementAdapter({ ...emptySnapshot, value: "admin" }, handle);
-const disabledElement = new ElementAdapter({ ...emptySnapshot, disabled: true }, handle);
+const adaElement = new ElementAdapter(
+  { ...emptySnapshot, value: "ada" },
+  handle,
+);
+const graceElement = new ElementAdapter(
+  { ...emptySnapshot, value: "grace" },
+  handle,
+);
+const adminElement = new ElementAdapter(
+  { ...emptySnapshot, value: "admin" },
+  handle,
+);
+const disabledElement = new ElementAdapter(
+  { ...emptySnapshot, disabled: true },
+  handle,
+);
 
 describe("FormControl", () => {
   it("starts empty, unchanged, untouched, not focused and enabled", () => {
@@ -63,7 +75,9 @@ describe("FormControl", () => {
 
   describe("update: the framework read the element", () => {
     it("takes the element's value in a new control, and leaves the original as it was", () => {
-      const original = new TextControl(noElement, noRules, init).update(adaElement);
+      const original = new TextControl(noElement, noRules, init).update(
+        adaElement,
+      );
       const updated = original.update(graceElement);
       expect(updated).not.toBe(original);
       expect(updated.value).toBe("grace");
@@ -71,7 +85,9 @@ describe("FormControl", () => {
     });
 
     it("takes the first element's value as the initial value, and later ones as changes", () => {
-      const first = new TextControl(noElement, noRules, init).update(adaElement);
+      const first = new TextControl(noElement, noRules, init).update(
+        adaElement,
+      );
       expect(first).toMatchObject({ initialValue: "ada", hasChanged: false });
 
       const second = first.update(graceElement);
@@ -79,37 +95,63 @@ describe("FormControl", () => {
     });
 
     it("returns the same control when the element has not changed", () => {
-      const control = new TextControl(noElement, noRules, init).update(adaElement);
-      const sameState = new ElementAdapter({ ...emptySnapshot, value: "ada" }, handle);
+      const control = new TextControl(noElement, noRules, init).update(
+        adaElement,
+      );
+      const sameState = new ElementAdapter(
+        { ...emptySnapshot, value: "ada" },
+        handle,
+      );
       expect(control.update(sameState)).toBe(control);
     });
 
     it("disables the field when the element is disabled, and keeps its value", () => {
-      const disabledAdaElement = new ElementAdapter({ ...emptySnapshot, value: "ada", disabled: true }, handle);
-      const control = new TextControl(noElement, noRules, init).update(adaElement);
+      const disabledAdaElement = new ElementAdapter(
+        { ...emptySnapshot, value: "ada", disabled: true },
+        handle,
+      );
+      const control = new TextControl(noElement, noRules, init).update(
+        adaElement,
+      );
       const updated = control.update(disabledAdaElement);
       expect(updated).toMatchObject({ value: "ada", isDisabled: true });
       expect(control.isDisabled).toBe(false);
     });
 
     it("keeps whether the field is touched and focused", () => {
-      const control = new TextControl(noElement, noRules, init).update(emptyElement).markTouched().markFocused();
-      expect(control.update(adaElement)).toMatchObject({ isTouched: true, isFocused: true });
+      const control = new TextControl(noElement, noRules, init)
+        .update(emptyElement)
+        .markTouched()
+        .markFocused();
+      expect(control.update(adaElement)).toMatchObject({
+        isTouched: true,
+        isFocused: true,
+      });
     });
 
     it("throws KindMismatchError when the element is of another kind", () => {
-      const emailElement = new ElementAdapter({ ...emptySnapshot, type: "email" }, handle);
-      const update = () => new TextControl(noElement, noRules, init).update(emailElement);
+      const emailElement = new ElementAdapter(
+        { ...emptySnapshot, type: "email" },
+        handle,
+      );
+      const update = () =>
+        new TextControl(noElement, noRules, init).update(emailElement);
       expect(update).toThrow(KindMismatchError);
       expect(update).toThrow(
-        expect.objectContaining({ field: "nickname", kind: ElementKind.Text, received: 'type="email"' }),
+        expect.objectContaining({
+          field: "nickname",
+          kind: ElementKind.Text,
+          received: 'type="email"',
+        }),
       );
     });
   });
 
   describe("removeElement: the element was unmounted", () => {
     it("keeps the value, but there is no element to focus", () => {
-      const control = new TextControl(noElement, noRules, init).update(adaElement).removeElement();
+      const control = new TextControl(noElement, noRules, init)
+        .update(adaElement)
+        .removeElement();
       expect(control.value).toBe("ada");
       expect(control.focusElement()).toBe(false);
     });
@@ -121,7 +163,10 @@ describe("FormControl", () => {
 
     it("can focus the new element when the field is mounted again with the same value", () => {
       const focus = vi.fn<ElementHandle["focus"]>();
-      const newElement = new ElementAdapter({ ...emptySnapshot, value: "ada" }, { ...handle, focus });
+      const newElement = new ElementAdapter(
+        { ...emptySnapshot, value: "ada" },
+        { ...handle, focus },
+      );
       const control = new TextControl(noElement, noRules, init)
         .update(adaElement)
         .removeElement()
@@ -133,14 +178,22 @@ describe("FormControl", () => {
 
   describe("setValue", () => {
     it("changes the value in a new control, but not the initial value", () => {
-      const original = new TextControl(noElement, noRules, init).update(adaElement);
+      const original = new TextControl(noElement, noRules, init).update(
+        adaElement,
+      );
       const changed = original.setValue("grace");
-      expect(changed).toMatchObject({ value: "grace", initialValue: "ada", hasChanged: true });
+      expect(changed).toMatchObject({
+        value: "grace",
+        initialValue: "ada",
+        hasChanged: true,
+      });
       expect(original).toMatchObject({ value: "ada", hasChanged: false });
     });
 
     it("returns the same control when the value is the same", () => {
-      const control = new TextControl(noElement, noRules, init).update(adaElement);
+      const control = new TextControl(noElement, noRules, init).update(
+        adaElement,
+      );
       expect(control.setValue("ada")).toBe(control);
     });
 
@@ -153,28 +206,102 @@ describe("FormControl", () => {
     });
 
     it("is still a change when it was called before the element was read", () => {
-      const control = new TextControl(noElement, noRules, init).setValue("ada").update(adaElement);
-      expect(control).toMatchObject({ value: "ada", initialValue: "", hasChanged: true });
+      const control = new TextControl(noElement, noRules, init)
+        .setValue("ada")
+        .update(adaElement);
+      expect(control).toMatchObject({
+        value: "ada",
+        initialValue: "",
+        hasChanged: true,
+      });
     });
   });
 
-  describe("patchValue: new initial value", () => {
-    it("also changes the value when the user has not changed it", () => {
-      const control = new TextControl(noElement, noRules, init).update(adaElement).patchValue("grace");
-      expect(control).toMatchObject({ value: "grace", initialValue: "grace", hasChanged: false });
+  describe("patchValue: new value and initial value", () => {
+    it("changes both in a new control, so it is not a change", () => {
+      const original = new TextControl(noElement, noRules, init).update(
+        adaElement,
+      );
+      expect(original.patchValue("grace")).toMatchObject({
+        value: "grace",
+        initialValue: "grace",
+        hasChanged: false,
+      });
+      expect(original).toMatchObject({ value: "ada", initialValue: "ada" });
     });
 
-    it("keeps the user's value when they already changed it", () => {
+    it("also replaces what the user typed", () => {
       const control = new TextControl(noElement, noRules, init)
         .update(adaElement)
         .setValue("typed by the user")
         .patchValue("grace");
-      expect(control).toMatchObject({ value: "typed by the user", initialValue: "grace", hasChanged: true });
+      expect(control).toMatchObject({
+        value: "grace",
+        initialValue: "grace",
+        hasChanged: false,
+      });
     });
 
-    it("is not replaced by the first element's value", () => {
-      const control = new TextControl(noElement, noRules, init).patchValue("ada").update(graceElement);
-      expect(control).toMatchObject({ value: "grace", initialValue: "ada", hasChanged: true });
+    it("keeps its initial value when the first element is read", () => {
+      const control = new TextControl(noElement, noRules, init)
+        .patchValue("ada")
+        .update(graceElement);
+      expect(control).toMatchObject({
+        value: "grace",
+        initialValue: "ada",
+        hasChanged: true,
+      });
+    });
+
+    it("returns the same control when both are the same", () => {
+      const control = new TextControl(noElement, noRules, init).update(
+        adaElement,
+      );
+      expect(control.patchValue("ada")).toBe(control);
+    });
+  });
+
+  describe("setInitialValue", () => {
+    it("changes the initial value in a new control, but not the value", () => {
+      const original = new TextControl(noElement, noRules, init).update(
+        adaElement,
+      );
+      expect(original.setInitialValue("grace")).toMatchObject({
+        value: "ada",
+        initialValue: "grace",
+        hasChanged: true,
+      });
+      expect(original).toMatchObject({ initialValue: "ada", hasChanged: false });
+    });
+
+    it("is not a change any more when it is set to the current value", () => {
+      const control = new TextControl(noElement, noRules, init)
+        .update(adaElement)
+        .setValue("grace")
+        .setInitialValue("grace");
+      expect(control).toMatchObject({
+        value: "grace",
+        initialValue: "grace",
+        hasChanged: false,
+      });
+    });
+
+    it("is not replaced when the first element is read", () => {
+      const control = new TextControl(noElement, noRules, init)
+        .setInitialValue("ada")
+        .update(graceElement);
+      expect(control).toMatchObject({
+        value: "grace",
+        initialValue: "ada",
+        hasChanged: true,
+      });
+    });
+
+    it("returns the same control when the initial value is the same", () => {
+      const control = new TextControl(noElement, noRules, init).update(
+        adaElement,
+      );
+      expect(control.setInitialValue("ada")).toBe(control);
     });
   });
 
@@ -186,7 +313,12 @@ describe("FormControl", () => {
         .markTouched()
         .markFocused()
         .reset();
-      expect(control).toMatchObject({ value: "ada", hasChanged: false, isTouched: false, isFocused: true });
+      expect(control).toMatchObject({
+        value: "ada",
+        hasChanged: false,
+        isTouched: false,
+        isFocused: true,
+      });
     });
 
     it("restores the value given to patchValue", () => {
@@ -198,15 +330,27 @@ describe("FormControl", () => {
       expect(control.value).toBe("grace");
     });
 
+    it("restores the value given to setInitialValue", () => {
+      const control = new TextControl(noElement, noRules, init)
+        .update(adaElement)
+        .setInitialValue("grace")
+        .reset();
+      expect(control.value).toBe("grace");
+    });
+
     it("returns the same control when there is nothing to reset", () => {
-      const control = new TextControl(noElement, noRules, init).update(adaElement);
+      const control = new TextControl(noElement, noRules, init).update(
+        adaElement,
+      );
       expect(control.reset()).toBe(control);
     });
   });
 
   describe("focus and touch", () => {
     it("markFocused: focused, but not touched yet", () => {
-      const control = new TextControl(noElement, noRules, init).update(emptyElement).markFocused();
+      const control = new TextControl(noElement, noRules, init)
+        .update(emptyElement)
+        .markFocused();
       expect(control).toMatchObject({ isFocused: true, isTouched: false });
     });
 
@@ -219,7 +363,9 @@ describe("FormControl", () => {
     });
 
     it("markTouched: touched, without changing the focus", () => {
-      const control = new TextControl(noElement, noRules, init).update(emptyElement).markTouched();
+      const control = new TextControl(noElement, noRules, init)
+        .update(emptyElement)
+        .markTouched();
       expect(control).toMatchObject({ isFocused: false, isTouched: true });
 
       const focused = new TextControl(noElement, noRules, init)
@@ -230,17 +376,27 @@ describe("FormControl", () => {
     });
 
     it("return the same control when nothing changes", () => {
-      const focused = new TextControl(noElement, noRules, init).update(emptyElement).markFocused();
+      const focused = new TextControl(noElement, noRules, init)
+        .update(emptyElement)
+        .markFocused();
       expect(focused.markFocused()).toBe(focused);
 
-      const touched = new TextControl(noElement, noRules, init).update(emptyElement).markTouched();
+      const touched = new TextControl(noElement, noRules, init)
+        .update(emptyElement)
+        .markTouched();
       expect(touched.markTouched()).toBe(touched);
       expect(touched.markBlurred()).toBe(touched);
     });
 
     it("are kept when the value changes", () => {
-      const control = new TextControl(noElement, noRules, init).update(emptyElement).markTouched().markFocused();
-      expect(control.setValue("ada")).toMatchObject({ isTouched: true, isFocused: true });
+      const control = new TextControl(noElement, noRules, init)
+        .update(emptyElement)
+        .markTouched()
+        .markFocused();
+      expect(control.setValue("ada")).toMatchObject({
+        isTouched: true,
+        isFocused: true,
+      });
     });
   });
 
@@ -254,13 +410,17 @@ describe("FormControl", () => {
     });
 
     it("does not change isFocused: the framework reports that with markFocused", () => {
-      const control = new TextControl(noElement, noRules, init).update(emptyElement);
+      const control = new TextControl(noElement, noRules, init).update(
+        emptyElement,
+      );
       control.focusElement();
       expect(control.isFocused).toBe(false);
     });
 
     it("returns false when no element was given yet", () => {
-      expect(new TextControl(noElement, noRules, init).focusElement()).toBe(false);
+      expect(new TextControl(noElement, noRules, init).focusElement()).toBe(
+        false,
+      );
     });
   });
 
@@ -273,23 +433,43 @@ describe("FormControl", () => {
     };
 
     it("validates the value with the rules of its kind", () => {
-      const rules: TextRules = { minLength: { parameter: 3, message: "Too short" } };
-      const alElement = new ElementAdapter({ ...emptySnapshot, value: "al" }, handle);
+      const rules: TextRules = {
+        minLength: { parameter: 3, message: "Too short" },
+      };
+      const alElement = new ElementAdapter(
+        { ...emptySnapshot, value: "al" },
+        handle,
+      );
       const control = new TextControl(noElement, rules, init);
       expect(control.update(alElement).validationState).toEqual({
         result: Invalid,
-        errorsState: { minLength: { type: "tooShort", result: Invalid, message: "Too short" } },
+        errorsState: {
+          minLength: {
+            type: "tooShort",
+            result: Invalid,
+            message: "Too short",
+          },
+        },
         customErrors: {},
       });
       expect(control.update(adaElement).validationState.result).toBe(Valid);
     });
 
     it("reports each custom rule by its name", () => {
-      const control = new TextControl(noElement, noRules, { ...init, customRules: [notAdmin] }).update(adminElement);
+      const control = new TextControl(noElement, noRules, {
+        ...init,
+        customRules: [notAdmin],
+      }).update(adminElement);
       expect(control.validationState).toEqual({
         result: Invalid,
         errorsState: {},
-        customErrors: { notAdmin: { type: "customError", result: Invalid, message: "That name is reserved" } },
+        customErrors: {
+          notAdmin: {
+            type: "customError",
+            result: Invalid,
+            message: "That name is reserved",
+          },
+        },
       });
     });
 
@@ -297,17 +477,26 @@ describe("FormControl", () => {
       { name: "only a rule fails", value: "al", expected: Invalid },
       { name: "only a custom rule fails", value: "admin", expected: Invalid },
       { name: "everything passes", value: "ada", expected: Valid },
-    ])("combines rules and custom rules: $expected when $name", ({ value, expected }) => {
-      const rules: TextRules = { minLength: { parameter: 3 } };
-      const element = new ElementAdapter({ ...emptySnapshot, value }, handle);
-      const control = new TextControl(noElement, rules, { ...init, customRules: [notAdmin] }).update(element);
-      expect(control.validationState.result).toBe(expected);
-    });
+    ])(
+      "combines rules and custom rules: $expected when $name",
+      ({ value, expected }) => {
+        const rules: TextRules = { minLength: { parameter: 3 } };
+        const element = new ElementAdapter({ ...emptySnapshot, value }, handle);
+        const control = new TextControl(noElement, rules, {
+          ...init,
+          customRules: [notAdmin],
+        }).update(element);
+        expect(control.validationState.result).toBe(expected);
+      },
+    );
 
     it("runs the custom rules even when the field is empty", () => {
       const validate = vi.fn<TextCustomRule["validate"]>(() => Invalid);
       const customRules = [{ name: "custom", validate }];
-      const control = new TextControl(noElement, noRules, { ...init, customRules }).update(emptyElement);
+      const control = new TextControl(noElement, noRules, {
+        ...init,
+        customRules,
+      }).update(emptyElement);
       expect(control.validationState.result).toBe(Invalid);
       expect(validate).toHaveBeenCalledWith("", {});
     });
@@ -316,9 +505,14 @@ describe("FormControl", () => {
       const validate = vi.fn<TextCustomRule["validate"]>(() => Invalid);
       const rules: TextRules = { required: { parameter: true } };
       const customRules = [{ name: "custom", validate }];
-      const control = new TextControl(noElement, rules, { ...init, customRules }).update(disabledElement);
+      const control = new TextControl(noElement, rules, {
+        ...init,
+        customRules,
+      }).update(disabledElement);
       expect(control.validationState.result).toBe(NotApplicable);
-      expect(control.validationState.customErrors.custom?.result).toBe(NotApplicable);
+      expect(control.validationState.customErrors.custom?.result).toBe(
+        NotApplicable,
+      );
       expect(validate).not.toHaveBeenCalled();
     });
   });
@@ -331,13 +525,21 @@ describe("FormControl", () => {
     };
 
     it("gives the values to the custom rules", () => {
-      const control = new TextControl(noElement, noRules, { ...init, customRules: [notTheEmail] }).update(adaElement);
+      const control = new TextControl(noElement, noRules, {
+        ...init,
+        customRules: [notTheEmail],
+      }).update(adaElement);
       expect(control.validationState.result).toBe(Valid);
-      expect(control.withDependencies({ email: "ada" }).validationState.result).toBe(Invalid);
+      expect(
+        control.withDependencies({ email: "ada" }).validationState.result,
+      ).toBe(Invalid);
     });
 
     it("returns the same control when the values are the same", () => {
-      const control = new TextControl(noElement, noRules, { ...init, customRules: [notTheEmail] }).withDependencies({
+      const control = new TextControl(noElement, noRules, {
+        ...init,
+        customRules: [notTheEmail],
+      }).withDependencies({
         email: "ada",
       });
       expect(control.withDependencies({ email: "ada" })).toBe(control);
@@ -345,7 +547,9 @@ describe("FormControl", () => {
     });
 
     it("returns the same control when it has no custom rules", () => {
-      const control = new TextControl(noElement, noRules, init).update(emptyElement);
+      const control = new TextControl(noElement, noRules, init).update(
+        emptyElement,
+      );
       expect(control.withDependencies({ email: "ada" })).toBe(control);
     });
   });

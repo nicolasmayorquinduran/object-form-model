@@ -117,7 +117,7 @@ export abstract class FormControl<Kind extends ElementKind> {
 
   /**
    * Takes a new snapshot of an element. The first one sets `initialValue` unless `patchValue`
-   * already did. Groups match the adapter to an option by `value`, and append unknown values.
+   * or `setInitialValue` already did. Groups match the adapter to an option by `value`, and append unknown values.
    * Throws when the snapshot's `type`/`multiple` does not match the declared kind.
    */
   update(_adapter: AdapterFor<Kind>): this {
@@ -132,8 +132,13 @@ export abstract class FormControl<Kind extends ElementKind> {
     throw new Error("Not implemented");
   }
 
-  /** New `initialValue`. Also updates the current value when the field has not changed. */
+  /** New current value and `initialValue`, so the field has not changed any more. */
   patchValue(_value: ControlValueFor<Kind>): this {
+    throw new Error("Not implemented");
+  }
+
+  /** New `initialValue`. Never changes the current value. */
+  setInitialValue(_value: ControlValueFor<Kind>): this {
     throw new Error("Not implemented");
   }
 

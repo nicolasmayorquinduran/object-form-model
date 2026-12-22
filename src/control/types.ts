@@ -23,7 +23,7 @@ export interface ControlInit<Kind extends ElementKind> {
 
 /** Everything that changes between copies of a control. */
 export interface ControlState<Kind extends ElementKind> {
-  /** Set by `patchValue`; otherwise the value of the element the control was created with. */
+  /** Set by `patchValue` or `setInitialValue`; otherwise the value of the element the control was created with. */
   readonly initialValue: ControlValueFor<Kind> | undefined;
   readonly isTouched: boolean;
   readonly isFocused: boolean;

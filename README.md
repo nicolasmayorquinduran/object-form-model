@@ -194,7 +194,7 @@ interface FieldConfig<Payload, K, Kind> {
 
 ### Values
 
-Each kind declares one plain value type in the `kinds` list (`ControlValueFor<Kind>`). It is what `setValue` / `patchValue` take, what `value` / `initialValue` hold, and what `toPayload` and custom rules receive:
+Each kind declares one plain value type in the `kinds` list (`ControlValueFor<Kind>`). It is what `setValue` / `setInitialValue` / `patchValue` take, what `value` / `initialValue` hold, and what `toPayload` and custom rules receive:
 
 | Kinds | Value |
 |---|---|
@@ -207,8 +207,17 @@ Each kind declares one plain value type in the `kinds` list (`ControlValueFor<Ki
 | select:multiple | `readonly string[]` |
 | any array field | `readonly { key, value }[]` (see [Array fields](#array-fields)) |
 
-- **`initialValue` is inferred.** It's whatever `patchValue` last set. If `patchValue` was never called, it's the first snapshot taken from the element. If `setValue` is called before any element is read, the initial value stays empty, so it counts as a change.
-- **`hasChanged`** compares the current value with `initialValue` (shallow comparison).
+- **Three ways to change values**, for example with data that arrives from the server:
+
+  | Method | `value` | `initialValue` |
+  |---|---|---|
+  | `setValue` | changes | stays |
+  | `setInitialValue` | stays | changes |
+  | `patchValue` | changes | changes |
+
+  `patchValue` also replaces what the user typed. To keep it, call `setInitialValue` for the fields whose `hasChanged` is `true`.
+- **`initialValue` is inferred.** It's whatever `patchValue` or `setInitialValue` last set. If neither was called, it's the first snapshot taken from the element. If `setValue` is called before any element is read, the initial value stays empty, so it counts as a change.
+- **`hasChanged`** compares the current value with `initialValue` (shallow comparison). Unreadable text in a number or time field (such as `1e`) always counts as a change, although its value looks empty.
 - **`reset()`** restores `initialValue` and clears `isTouched`.
 
 ### Validation context
@@ -282,7 +291,7 @@ Its control is a `FormArrayControl`. It holds one `FormControl` per item, and it
 - **The list rules count only the items that are neither empty nor disabled.** Two checked boxes out of five count as 2, and an email input that is still empty doesn't count.
 - `addItem(field, key, value?)` and `removeItem(field, key)` change the list. `setValue` replaces the whole list, order included; items that keep their key keep their state.
 - **Unmounting an element doesn't delete its item.** Only `removeItem`, `setValue`, `patchValue` and `reset` do.
-- `updateField(field, element, key)` says which item the element belongs to. An unknown key adds the item, so a list of checkboxes fills itself as its elements mount. Those items are also part of `initialValue`, unless `patchValue` was called; items added with `addItem` are a change.
+- `updateField(field, element, key)` says which item the element belongs to. An unknown key adds the item, so a list of checkboxes fills itself as its elements mount. Those items are also part of `initialValue`, unless `patchValue` or `setInitialValue` was called; items added with `addItem` are a change.
 - The array is disabled when it has items and all of them are disabled.
 
 An item has a single field. Items with several fields (an address with a street and a city) are out of scope for v1.
@@ -301,7 +310,7 @@ The immutable state of one field. It doesn't know about `Payload`.
 | `attributes` | `{ name, type, multiple, required, minLength, … }` as plain data, for framework hooks to spread |
 | `update(adapter)` | takes a new snapshot |
 | `removeElement(adapter?)` | the element unmounted: a radio group drops that option, other kinds keep their value |
-| `setValue(value)` / `patchValue(value)` / `reset()` | see [Values](#values) |
+| `setValue(value)` / `setInitialValue(value)` / `patchValue(value)` / `reset()` | see [Values](#values) |
 | `markFocused()` / `markBlurred()` / `markTouched()` | interaction state changes (`markBlurred` also touches the field) |
 | `withDependencies(values)` | new values of the other fields, for the custom rules (called by the form) |
 | `focusElement(options?)` | command; returns `false` when there is no element to focus |
@@ -319,7 +328,7 @@ The immutable state of one field. It doesn't know about `Payload`.
 | `removeElement(field, element?)` | the framework unmounted an element |
 | `addItem(field, key, value?)` / `removeItem(field, key)` | only for [array fields](#array-fields) |
 | `markFocused(field)` / `markBlurred(field)` / `markTouched(field)` / `markAllTouched()` | interaction state changes |
-| `setValue(values)` / `patchValue(values)` / `reset()` | values per field, typed by kind |
+| `setValue(values)` / `setInitialValue(values)` / `patchValue(values)` / `reset()` | values per field, typed by kind |
 | `focusField(field)` | command; returns `false` when the field has no element |
 | `focusFirstInvalid()` | command; returns `{ focused, skipped }` (see below) |
 

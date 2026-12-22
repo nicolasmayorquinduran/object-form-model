@@ -126,7 +126,13 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Shapes extends F
     throw new Error("Not implemented");
   }
 
+  /** New current and initial values of the given fields. */
   patchValue(_values: FieldValues<Payload, Shapes>): this {
+    throw new Error("Not implemented");
+  }
+
+  /** New initial values of the given fields. Never changes their current values. */
+  setInitialValue(_values: FieldValues<Payload, Shapes>): this {
     throw new Error("Not implemented");
   }
 
