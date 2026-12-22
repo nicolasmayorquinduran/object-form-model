@@ -20,7 +20,7 @@ import { ColorControl } from "../control/kinds/ColorControl";
 import { CheckboxControl } from "../control/kinds/CheckboxControl";
 import { FileControl } from "../control/kinds/FileControl";
 import { SelectControl, SelectMultipleControl } from "../control/kinds/SelectControl";
-import { CheckboxGroupControl, RadioGroupControl } from "../control/kinds/GroupControl";
+import { RadioGroupControl } from "../control/kinds/GroupControl";
 import type { TextRules } from "../validation/sets/TextValidations";
 import type { SpecificPatternRules } from "../validation/sets/SpecificPatternValidations";
 import type { NumberRules } from "../validation/sets/NumberValidations";
@@ -57,7 +57,6 @@ export const kinds = {
   [ElementKind.Select]: { tag: "select", control: SelectControl, types: {} as TextConfig<SingleOptionRules> },
   [ElementKind.SelectMultiple]: { tag: "select", control: SelectMultipleControl, types: {} as OptionsConfig<MultipleOptionRules> },
   [ElementKind.RadioGroup]: { tag: "input", control: RadioGroupControl, types: {} as TextConfig<SingleOptionRules> },
-  [ElementKind.CheckboxGroup]: { tag: "input", control: CheckboxGroupControl, types: {} as OptionsConfig<MultipleOptionRules> },
 } as const;
 
 export interface KindDefinition<Kind extends ElementKind> {

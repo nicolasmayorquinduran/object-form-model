@@ -1,6 +1,7 @@
 import type { ElementKind, GroupKind } from "../element/types";
 import type { SnapshotForTag } from "../element/snapshots";
 import type { ElementAdapter } from "../element/adapter";
+import type { MultipleOptionValue } from "../validation/sets/MultipleOptionValidations";
 import type { kinds } from "./registry";
 
 /**
@@ -34,6 +35,11 @@ export type RuleKeyFor<Kind extends ElementKind> = keyof RulesFor<Kind> & string
 
 /** What `setValue`/`patchValue` accept and `value`/`initialValue` hold. */
 export type ControlValueFor<Kind extends ElementKind> = KindConfigMap[Kind]["value"];
+
+/** What the kind's validation set receives: the control's value, except for a multiple select. */
+export type ValidatedValueFor<Kind extends ElementKind> = Kind extends ElementKind.SelectMultiple
+  ? MultipleOptionValue
+  : ControlValueFor<Kind>;
 
 export type SnapshotFor<Kind extends ElementKind> = SnapshotForTag[TagFor<Kind>];
 

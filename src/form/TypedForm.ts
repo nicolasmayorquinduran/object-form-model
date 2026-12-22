@@ -1,12 +1,16 @@
 import type { ElementsByTag } from "../element/adapter";
-import type { ValidationResultEnum } from "../validation/types";
+import type { ItemKey, ValidationResultEnum } from "../validation/types";
 import type {
+  ArrayFieldOf,
   ControlsOf,
   ElementFor,
+  FieldValueOf,
   FieldValues,
   FieldsConfig,
   FocusInvalidResult,
+  ItemKeyArg,
   PartialPayload,
+  RemovedElementArg,
   TypedFormConfig,
 } from "./types";
 
@@ -62,24 +66,48 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Fields extends F
   // ---- State changes
 
   /** Adapts the element with the reader for its kind's tag, then updates that field's control. */
-  updateField<K extends keyof Payload>(_field: K, _element: ElementFor<Payload, Elements, Fields, K>): this {
+  updateField<K extends keyof Payload>(
+    _field: K,
+    _element: ElementFor<Payload, Elements, Fields, K>,
+    ..._key: ItemKeyArg<Fields[K]>
+  ): this {
     throw new Error("Not implemented");
   }
 
-  /** The framework unmounted an element. Groups need the element to know which option left. */
-  removeElement<K extends keyof Payload>(_field: K, _element?: ElementFor<Payload, Elements, Fields, K>): this {
+  /**
+   * The framework unmounted an element. Array fields take the item's key. Radio groups need the element to
+   * know which option left; for other fields it is optional.
+   */
+  removeElement<K extends keyof Payload>(
+    _field: K,
+    ..._target: RemovedElementArg<Fields[K], ElementFor<Payload, Elements, Fields, K>>
+  ): this {
     throw new Error("Not implemented");
   }
 
-  markFocused(_field: keyof Payload): this {
+  /** Adds an item at the end of an array field. Without `value`, the item starts empty. */
+  addItem<K extends ArrayFieldOf<Payload, Fields>>(
+    _field: K,
+    _key: ItemKey,
+    _value?: FieldValueOf<Fields[K]> extends readonly { readonly value: infer Value }[] ? Value : never,
+  ): this {
     throw new Error("Not implemented");
   }
 
-  markBlurred(_field: keyof Payload): this {
+  /** Deletes an item of an array field. Unmounting its element does not. */
+  removeItem<K extends ArrayFieldOf<Payload, Fields>>(_field: K, _key: ItemKey): this {
     throw new Error("Not implemented");
   }
 
-  markTouched(_field: keyof Payload): this {
+  markFocused<K extends keyof Payload>(_field: K, ..._key: ItemKeyArg<Fields[K]>): this {
+    throw new Error("Not implemented");
+  }
+
+  markBlurred<K extends keyof Payload>(_field: K, ..._key: ItemKeyArg<Fields[K]>): this {
+    throw new Error("Not implemented");
+  }
+
+  markTouched<K extends keyof Payload>(_field: K, ..._key: ItemKeyArg<Fields[K]>): this {
     throw new Error("Not implemented");
   }
 

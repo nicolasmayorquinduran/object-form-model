@@ -3,7 +3,7 @@ import type { ElementKind } from "../../element/types";
 import type { ControlValueFor } from "../../kind/types";
 import type { ValidationContext } from "../../validation/types";
 import { SingleOptionValidations } from "../../validation/sets/SingleOptionValidations";
-import { MultipleOptionValidations } from "../../validation/sets/MultipleOptionValidations";
+import { MultipleOptionValidations, type MultipleOptionValue } from "../../validation/sets/MultipleOptionValidations";
 
 /**
  * Control for single and multiple `<select>`. Its value is the selected option's value (`select`) or the selected
@@ -43,6 +43,11 @@ export class SelectMultipleControl extends FormControl<ElementKind.SelectMultipl
 
   get validators() {
     return new MultipleOptionValidations(this.rules);
+  }
+
+  /** Each selected option, keyed by its value. */
+  protected override get validatedValue(): MultipleOptionValue {
+    return new Map(this.value.map((value) => [value, value]));
   }
 
   protected get context(): ValidationContext {

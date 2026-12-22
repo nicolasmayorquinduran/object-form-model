@@ -4,12 +4,11 @@ import type { ElementKind, GroupKind } from "../../element/types";
 import type { AdapterFor, ControlValueFor } from "../../kind/types";
 import type { ValidationContext } from "../../validation/types";
 import { SingleOptionValidations } from "../../validation/sets/SingleOptionValidations";
-import { MultipleOptionValidations } from "../../validation/sets/MultipleOptionValidations";
 
 /**
  * A field made of several `<input>` elements that share a `name`. Holds one adapter per option,
  * matched by its `value`, and the framework adds and removes options through `update` and
- * `removeElement`. Its value is the checked option's value (radio) or the checked values (checkbox).
+ * `removeElement`. Its value is the checked option's value.
  * The group is disabled when every option is.
  */
 export abstract class GroupControl<K extends GroupKind> extends FormControl<K> {
@@ -38,20 +37,5 @@ export class RadioGroupControl extends GroupControl<ElementKind.RadioGroup> {
 
   override update(_adapter: AdapterFor<ElementKind.RadioGroup>): this {
     throw new Error("Not implemented");
-  }
-}
-
-/** Each checkbox reports its own changes, so no option is changed implicitly. */
-export class CheckboxGroupControl extends GroupControl<ElementKind.CheckboxGroup> {
-  get value(): ControlValueFor<ElementKind.CheckboxGroup> {
-    return this.held.filter((o) => o.snapshot.checked).map((o) => o.snapshot.value);
-  }
-
-  setValue(value: ControlValueFor<ElementKind.CheckboxGroup>): this {
-    return this.withHeld(this.held.map((o) => o.with({ checked: value.includes(o.snapshot.value) })));
-  }
-
-  get validators() {
-    return new MultipleOptionValidations(this.rules);
   }
 }

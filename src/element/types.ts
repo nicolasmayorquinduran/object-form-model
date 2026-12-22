@@ -32,7 +32,6 @@ export enum ElementKind {
 
   /** Several `<input>` elements that share a `name` and form one field, like the browser's RadioNodeList. */
   RadioGroup = "group:radio",
-  CheckboxGroup = "group:checkbox",
 }
 
 /** Inputs whose value is free text. tel has no built-in format check, matching the browser. */
@@ -52,7 +51,10 @@ export type TimeKind = ElementKind.Date | ElementKind.Time | ElementKind.Datetim
 export type SelectKind = ElementKind.Select | ElementKind.SelectMultiple;
 
 /** Several `<input>` elements that share a `name` and form one field, like the browser's RadioNodeList. */
-export type GroupKind = ElementKind.RadioGroup | ElementKind.CheckboxGroup;
+export type GroupKind = ElementKind.RadioGroup;
+
+/** Kinds that an array field can repeat. A radio group already is several elements with a single value. */
+export type ItemKind = Exclude<ElementKind, GroupKind>;
 
 // Value families: they decide what `setValue`/`patchValue` accept and how emptiness is defined.
 export type ValueKind = TextInputKind | ElementKind.Textarea | NumberKind | TimeKind | ElementKind.Color;

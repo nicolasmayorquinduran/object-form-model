@@ -1,6 +1,6 @@
 import { FormControl } from "../FormControl";
 import type { ElementKind, TextInputKind } from "../../element/types";
-import type { ControlValueFor, HeldFor, RulesFor } from "../../kind/types";
+import type { ControlValueFor, HeldFor, RulesFor, ValidatedValueFor } from "../../kind/types";
 import type { ValidationContext } from "../../validation/types";
 import type { ValidationsTemplate } from "../../validation/ValidationsTemplate";
 import { TextValidations } from "../../validation/sets/TextValidations";
@@ -25,8 +25,8 @@ abstract class TextLikeControl<K extends TextInputKind> extends FormControl<K> {
 
 export class TextControl<K extends Exclude<TextInputKind, ElementKind.Email | ElementKind.Url>> extends TextLikeControl<K> {
   // The cast is needed because `K` is generic here: TypeScript can't look it up in `KindConfigMap`.
-  get validators(): ValidationsTemplate<RulesFor<K>, ControlValueFor<K>> {
-    return new TextValidations(this.rules) as unknown as ValidationsTemplate<RulesFor<K>, ControlValueFor<K>>;
+  get validators(): ValidationsTemplate<RulesFor<K>, ValidatedValueFor<K>> {
+    return new TextValidations(this.rules) as unknown as ValidationsTemplate<RulesFor<K>, ValidatedValueFor<K>>;
   }
 }
 

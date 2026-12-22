@@ -7,6 +7,7 @@ import type {
   HeldFor,
   RuleKeyFor,
   RulesFor,
+  ValidatedValueFor,
 } from "../kind/types";
 import type { ControlAttributes, ControlInit, ControlState } from "./types";
 
@@ -38,8 +39,13 @@ export abstract class FormControl<Kind extends ElementKind> {
   /** New current value. Never changes `initialValue`. */
   abstract setValue(value: ControlValueFor<Kind>): this;
 
-  /** The kind's validation set: created with this control's rules, it validates this control's `value`. */
-  abstract get validators(): ValidationsTemplate<RulesFor<Kind>, ControlValueFor<Kind>>;
+  /** The kind's validation set: created with this control's rules, it validates `validatedValue`. */
+  abstract get validators(): ValidationsTemplate<RulesFor<Kind>, ValidatedValueFor<Kind>>;
+
+  /** `value` as the validation set takes it. The same value, except for a multiple select. */
+  protected get validatedValue(): ValidatedValueFor<Kind> {
+    return this.value as ValidatedValueFor<Kind>;
+  }
 
   /** What the validators need from the element besides the value. */
   protected abstract get context(): ValidationContext;
@@ -73,7 +79,7 @@ export abstract class FormControl<Kind extends ElementKind> {
 
   /** Rules and custom rules combined: `Invalid > Valid > NotApplicable`. */
   get validationState(): ValidationsState<RuleKeyFor<Kind>> {
-    const rules = this.validators.validate(this.value, this.context);
+    const rules = this.validators.validate(this.validatedValue, this.context);
     const customErrors: Record<string, ErrorState> = {};
     for (const rule of this.init.customRules) {
       const result = this.context.disabled

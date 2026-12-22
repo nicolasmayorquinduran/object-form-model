@@ -1,6 +1,7 @@
-import type { ElementKind } from "../element/types";
-import type { ValidationResultEnum } from "../validation/types";
-import type { ControlValueFor } from "../kind/types";
+import type { ElementKind, ItemKind } from "../element/types";
+import type { ItemKey, ValidationResultEnum } from "../validation/types";
+import type { MultipleOptionRules } from "../validation/sets/MultipleOptionValidations";
+import type { ControlValueFor, RulesFor } from "../kind/types";
 
 /**
  * A custom rule as the control receives it. The control knows nothing about `Payload`:
@@ -45,4 +46,35 @@ export interface ControlAttributes {
   readonly step?: number;
   readonly pattern?: string;
   readonly accept?: string;
+}
+
+/**
+ * One item of an array field. The value is the one a single field of that kind holds: a `boolean` for
+ * a checkbox, a `string` for an email, `readonly File[]` for a file input.
+ */
+export interface ArrayItem<Kind extends ItemKind> {
+  /** Identifies the item for as long as it exists. Never its position, which changes when an item is removed. */
+  readonly key: ItemKey;
+  readonly value: ControlValueFor<Kind>;
+}
+
+/** Rules about the list itself. They count the items that are neither empty nor disabled. */
+export type ArrayRules = Omit<MultipleOptionRules, "type">;
+
+export interface ArrayCustomRule<Kind extends ItemKind> {
+  readonly name: string;
+  validate(value: readonly ArrayItem<Kind>[], dependencies: Readonly<Record<string, unknown>>): ValidationResultEnum;
+  readonly message?: string;
+}
+
+/** Everything an array control needs that never changes between its copies. Built by the form. */
+export interface ArrayControlInit<Kind extends ItemKind> {
+  readonly kind: Kind;
+  readonly name: string;
+  /** The rules of each item. */
+  readonly rules: RulesFor<Kind>;
+  /** The rules of the list. */
+  readonly arrayRules: ArrayRules;
+  readonly customRules: readonly ArrayCustomRule<Kind>[];
+  readonly canDisable: boolean;
 }

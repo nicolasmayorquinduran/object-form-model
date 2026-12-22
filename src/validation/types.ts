@@ -31,14 +31,17 @@ export interface MessageRule {
   readonly message?: string;
 }
 
+/** Identifies an option of a select, or an item of an array field. */
+export type ItemKey = string | number;
+
 /** Runtime state that affects validation, taken from the element snapshot. */
 export interface ValidationContext {
   /** A disabled field is not validated: every rule is `NotApplicable`. */
   readonly disabled: boolean;
   /** Number and time kinds: the user typed something the element cannot parse ("1e"). It counts as a value, not as empty. */
   readonly badInput?: boolean;
-  /** Option kinds: values of every enabled option, for the built-in `type` check. */
-  readonly available?: readonly string[];
+  /** Option kinds: values of every enabled option. Array fields: keys of every enabled item. For the built-in `type` check. */
+  readonly available?: readonly ItemKey[];
 }
 
 export interface ErrorState {

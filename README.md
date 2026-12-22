@@ -146,7 +146,6 @@ Each field declares its `kind` with the exported `ElementKind` enum (plain strin
 | `Select` | select | options | `SingleOptionValidations` |
 | `SelectMultiple` | select | options | `MultipleOptionValidations` |
 | `RadioGroup` | input (one per option) | options | `SingleOptionValidations` |
-| `CheckboxGroup` | input (one per option) | options | `MultipleOptionValidations` |
 
 If a snapshot's `type` (or a select's `multiple`) doesn't match the declared kind, `updateField` throws a `KindMismatchError`.
 
@@ -160,6 +159,7 @@ interface FieldConfig<Payload, K, Kind> {
   customRules?: CustomRule<Payload, K, Kind>[];      // custom and cross-field rules
   canDisable?: boolean;                              // only when Payload[K] accepts undefined
 }
+// With `array: true`, the field repeats its kind: see Array fields
 ```
 
 `toPayload` is required because two fields of the same kind can map to different types (a `Date` input can become a `Date` or an ISO string). Each rule is `{ parameter, message? }`: the rule holds no value, the control passes its own. Built-in checks only take `{ message? }`.
@@ -176,7 +176,8 @@ Each kind declares one plain value type in the `kinds` list (`ControlValueFor<Ki
 | checkbox | `boolean` |
 | file | `readonly File[]` (a browser can't show these files in the input; the framework decides how to handle that) |
 | select, group:radio | `string` |
-| select:multiple, group:checkbox | `readonly string[]` |
+| select:multiple | `readonly string[]` |
+| any array field | `readonly { key, value }[]` (see [Array fields](#array-fields)) |
 
 - **`initialValue` is inferred.** It's whatever `patchValue` last set. If `patchValue` was never called, it's the first snapshot taken from the element.
 - **`hasChanged`** compares the current value with `initialValue` (shallow comparison).
@@ -184,13 +185,13 @@ Each kind declares one plain value type in the `kinds` list (`ControlValueFor<Ki
 
 ### Validation context
 
-Each validation set is typed by the value it validates (`ValidationsTemplate<Rules, Value>`, `ValidationStrategy<Parameter, Value>`), so a rule only sees what its kind holds. The set receives the control's `value` as it is, so a value that came from the DOM and one set with `setValue` validate the same way. What a rule needs besides the value travels in a context that the control builds from its snapshot:
+Each validation set is typed by the value it validates (`ValidationsTemplate<Rules, Value>`, `ValidationStrategy<Parameter, Value>`), so a rule only sees what its kind holds. The set receives the control's `value` as it is (only a multiple select turns its list into a map, see [`MultipleOptionValidations`](#rules-by-set)), so a value that came from the DOM and one set with `setValue` validate the same way. What a rule needs besides the value travels in a context that the control builds from its snapshot:
 
 ```ts
 interface ValidationContext {
   readonly disabled: boolean;               // a disabled field isn't validated
   readonly badInput?: boolean;              // number and time kinds: the user typed something unreadable ("1e"); counts as a value
-  readonly available?: readonly string[];   // option kinds: values of the enabled options, for the built-in `type` check
+  readonly available?: readonly ItemKey[];  // values of the enabled options, or keys of the enabled items, for the built-in `type` check
 }
 ```
 
@@ -216,15 +217,47 @@ interface FrameworkAdapters<Elements> {
 | `TextareaSnapshot` | `disabled`, `value` |
 | `SelectSnapshot` | `disabled`, `multiple`, `options: { value, selected, disabled }[]` |
 
-### Groups
+### Radio groups
 
-A radio or checkbox group is several `<input>`s that share a `name`, like the browser's `RadioNodeList`. The group control holds one adapter per option:
+A radio group is several `<input>`s that share a `name`, like the browser's `RadioNodeList`. The group control holds one adapter per option:
 
 - Options are **matched by `value`**. An unknown value adds an option.
-- A **radio group** keeps a single option checked: when an option arrives checked, the others become unchecked (the browser fires no event on the radio that gets unchecked).
+- Only one option stays checked: when an option arrives checked, the others become unchecked (the browser fires no event on the radio that gets unchecked).
 - When an option unmounts, the framework calls **`removeElement(field, element)`**. If that option was checked, its value goes away with it.
 - `focusElement` goes to the checked option, or else to the first enabled one.
 - Disabled options are left out of `available`. The group is disabled when every option is.
+
+### Array fields
+
+A field with `array: true` repeats one kind: several emails, several files, or a list of checkboxes (there is no separate kind for a checkbox group). Every kind can be repeated except `RadioGroup`.
+
+```ts
+emails: {
+  kind: ElementKind.Email,
+  array: true,
+  rules: { type: { message: "Invalid email" } },                              // each item
+  arrayRules: { required: { parameter: true }, maxLength: { parameter: 5 } }, // the list
+  toPayload: (items) => items.map((item) => item.value),
+},
+colors: {
+  kind: ElementKind.Checkbox,
+  array: true,
+  arrayRules: { minLength: { parameter: 2, message: "Choose two or more" } },
+  toPayload: (items) => items.filter((item) => item.value).map((item) => String(item.key)),
+},
+```
+
+Its control is a `FormArrayControl`. It holds one `FormControl` per item, and its value is a list of `{ key, value }`. Each `value` is the one a single field of that kind holds: `string` for an email, `boolean` for a checkbox, `readonly File[]` for a file.
+
+- **Keys** are a `string` or a `number` that identifies the item for as long as it exists. A list of checkboxes uses each option's value; in other lists the app creates them. Don't use the item's position: it changes when another item is removed.
+- **Two levels of rules.** Each item is validated by its kind's set, with `rules`. The list is validated by `MultipleOptionValidations`, with `arrayRules`. The control's `result` combines both, but its `errorsState` is only about the list: each item's errors are in its own control, in `items`.
+- **The list rules count only the items that are neither empty nor disabled.** Two checked boxes out of five count as 2, and an email input that is still empty doesn't count.
+- `addItem(field, key, value?)` and `removeItem(field, key)` change the list. `setValue` replaces the whole list, order included; items that keep their key keep their state.
+- **Unmounting an element doesn't delete its item.** Only `removeItem`, `setValue`, `patchValue` and `reset` do.
+- `updateField(field, element, key)` says which item the element belongs to. An unknown key adds the item, so a list of checkboxes fills itself as its elements mount. Those items are also part of `initialValue`, unless `patchValue` was called; items added with `addItem` are a change.
+- The array is disabled when it has items and all of them are disabled.
+
+An item has a single field. Items with several fields (an address with a street and a city) are out of scope for v1.
 
 ### `FormControl<Kind>`
 
@@ -239,7 +272,7 @@ The immutable state of one field. It doesn't know about `Payload`.
 | `isTouched`, `isFocused`, `isDisabled` | interaction state, plus `disabled` from the snapshot |
 | `attributes` | `{ name, type, multiple, required, minLength, … }` as plain data, for framework hooks to spread |
 | `update(adapter)` | takes a new snapshot |
-| `removeElement(adapter?)` | the element unmounted: a group drops that option, other kinds keep their value |
+| `removeElement(adapter?)` | the element unmounted: a radio group drops that option, other kinds keep their value |
 | `setValue(value)` / `patchValue(value)` / `reset()` | see [Values](#values) |
 | `markFocused()` / `markBlurred()` / `markTouched()` | interaction state changes (`markBlurred` also touches the field) |
 | `withDependencies(values)` | new payload values of the other fields, for the custom rules (called by the form) |
@@ -251,15 +284,18 @@ The immutable state of one field. It doesn't know about `Payload`.
 |---|---|
 | `result` | `ValidationResultEnum` combining every field |
 | `isTouched`, `hasChanged` | `true` when at least one field is |
-| `controls` | one control per field, typed by its kind |
+| `controls` | one control per field, typed by its kind (a `FormArrayControl` for array fields) |
 | `getPayload()` | the complete `Payload`; `undefined` only when `result` is `Invalid` |
 | `getPartialPayload()` | always an object; invalid and disabled fields are `undefined` |
 | `updateField(field, element)` | reads the element with its tag's adapter and updates that control |
 | `removeElement(field, element?)` | the framework unmounted an element |
+| `addItem(field, key, value?)` / `removeItem(field, key)` | only for [array fields](#array-fields) |
 | `markFocused(field)` / `markBlurred(field)` / `markTouched(field)` / `markAllTouched()` | interaction state changes |
 | `setValue(values)` / `patchValue(values)` / `reset()` | values per field, typed by kind |
 | `focusField(field)` | command; returns `false` when the field has no element |
 | `focusFirstInvalid()` | command; returns `{ focused, skipped }` (see below) |
+
+For an array field, `updateField`, `markFocused`, `markBlurred` and `markTouched` also take the item's `key` as their last argument, and `removeElement` takes the `key` instead of the element.
 
 `focusFirstInvalid()` goes through the invalid fields in the order of `fields` and focuses the first one that has an element. The invalid fields it had to skip because they aren't rendered are in `skipped`. When `focused` is `undefined` and `skipped` isn't empty, the user can't see what is wrong, so the app has to show those fields:
 
@@ -377,7 +413,9 @@ Limits are written as strings in the input's own HTML format (`"2024-01-31"`, `"
 | `required` | something is selected (a selected placeholder option with `value=""` counts as nothing) |
 | `type` (built in) | every selected value is in `available` |
 
-#### `MultipleOptionValidations` — select:multiple, group:checkbox
+#### `MultipleOptionValidations` — select:multiple, and the list of an array field
+
+It validates a `ReadonlyMap<ItemKey, unknown>`, so no key is repeated: the selected options, or the items that are neither empty nor disabled. The rules only look at the keys. The values are there for future rules; each item's own control validates its value.
 
 | Rule | Valid when… |
 |---|---|
@@ -470,7 +508,7 @@ export const domAdapters: FrameworkAdapters<{
 ```
 
 The integration is responsible for:
-- calling `updateField` when an element mounts or changes, and `removeElement` when it unmounts (including each option of a group);
+- calling `updateField` when an element mounts or changes, and `removeElement` when it unmounts (including each option of a radio group, and each item of an array field);
 - storing each new form in the framework's state;
 - rendering each field from its control, spreading `control.attributes` onto the element.
 
@@ -502,6 +540,7 @@ src/
   control/               # Single-field immutable state
     types.ts
     FormControl.ts
+    FormArrayControl.ts  # A list of items, one FormControl each
     kinds/               # One FormControl subclass per kind family
   form/                  # Form aggregate
     types.ts             # FieldConfig, CustomRule, TypedFormConfig, …
