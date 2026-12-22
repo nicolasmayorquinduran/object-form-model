@@ -2,9 +2,9 @@ import type { ElementKind, ItemKind } from "../element/types";
 import type { ElementsByTag, FrameworkAdapters } from "../element/adapter";
 import type { FormArrayControl } from "../control/FormArrayControl";
 import type { FormControl } from "../control/FormControl";
-import type { ArrayCustomRule, ArrayItem, ArrayRules, CustomRule } from "../control/types";
+import type { ArrayControlData, ArrayCustomRule, ArrayItem, ArrayRules, CustomRule } from "../control/types";
 import type { ItemKey } from "../validation/types";
-import type { ControlValueFor, RulesFor, TagFor } from "../kind/types";
+import type { ControlData, ControlValueFor, RulesFor, TagFor } from "../kind/types";
 
 /** What decides the type of a field's value: its kind, and whether it is an array. */
 export interface FieldShape {
@@ -28,10 +28,10 @@ export interface FieldConfig<Payload, K extends keyof Payload, Kind extends Elem
   /** Only array fields have rules about the list. */
   readonly arrayRules?: never;
   /**
-   * Turns the control's value (typed by `kind`) into the type the payload declares for this field. Not
+   * Turns the control's data (typed by `kind`) into the type the payload declares for this field. Not
    * called for an invalid field. Throw a `ToPayloadError` when the value cannot be converted.
    */
-  toPayload(value: ControlValueFor<Kind>): Payload[K];
+  toPayload(data: ControlData<Kind>): Payload[K];
   /** Only the rules of this kind's validation set. */
   readonly rules?: RulesFor<Kind>;
   readonly customRules?: readonly CustomRule<Kind>[];
@@ -42,7 +42,7 @@ export interface ArrayFieldConfig<Payload, K extends keyof Payload, Kind extends
   /** The kind of every item. */
   readonly kind: Kind;
   readonly array: true;
-  toPayload(value: readonly ArrayItem<Kind>[]): Payload[K];
+  toPayload(data: ArrayControlData<Kind>): Payload[K];
   /** The rules of each item. */
   readonly rules?: RulesFor<Kind>;
   /** The rules of the list: how many items must have a value. */
@@ -71,7 +71,7 @@ export type ControlOf<Field> = IsArrayField<Field> extends true
   ? FormArrayControl<ItemKindOf<Field>>
   : FormControl<KindOf<Field>>;
 
-/** What `setValue`/`patchValue` take for a field, decided by its config. */
+/** What `setControlValue`/`patchControlValue` take for a field, decided by its config. */
 export type FieldValueOf<Field> = IsArrayField<Field> extends true
   ? readonly ArrayItem<ItemKindOf<Field>>[]
   : ControlValueFor<KindOf<Field>>;
@@ -98,7 +98,7 @@ export interface SubscriptionContext<Payload, Shapes extends FieldShapes<Payload
    * Subscribes this field to a property of another one. `react` receives the property and this field's
    * control, and returns the next control (the same one when there is nothing to change). It runs once
    * when the form is created, and then every time the property's content changes. A value set while the
-   * form is created is also the field's `initialValue`.
+   * form is created is also the field's `initialControlValue`.
    */
   on<K extends Exclude<keyof Payload, Self>, P extends keyof ControlProperties<ControlOf<Shapes[K]>>>(
     field: K,
@@ -134,7 +134,7 @@ export type ControlsOf<Payload, Shapes extends FieldShapes<Payload>> = {
   readonly [K in keyof Payload]-?: ControlOf<Shapes[K]>;
 };
 
-/** Values for `setValue`/`patchValue`, typed by each field's kind. */
+/** Values for `setControlValue`/`patchControlValue`, typed by each field's kind. */
 export type FieldValues<Payload, Shapes extends FieldShapes<Payload>> = {
   readonly [K in keyof Payload]?: FieldValueOf<Shapes[K]>;
 };

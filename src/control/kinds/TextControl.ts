@@ -1,21 +1,25 @@
 import { FormControl } from "../FormControl";
 import type { ElementKind, TextInputKind } from "../../element/types";
-import type { ControlValueFor, HeldFor, RulesFor, ValidatedValueFor } from "../../kind/types";
+import type { ControlValueFor, ElementStateFor, HeldFor, RulesFor, ValidatedValueFor } from "../../kind/types";
 import type { ValidationContext } from "../../validation/types";
 import type { ValidationsTemplate } from "../../validation/ValidationsTemplate";
 import { TextValidations } from "../../validation/sets/TextValidations";
 import { EmailValidations, UrlValidations } from "../../validation/sets/SpecificPatternValidations";
 
 /**
- * Control for text, search, password, hidden, email, url and tel. Its value is the snapshot's `value`.
+ * Control for text, search, password, hidden, email, url and tel. Its `controlValue` is the snapshot's `value`.
  */
 abstract class TextLikeControl<K extends TextInputKind> extends FormControl<K> {
-  get value(): ControlValueFor<K> {
+  get controlValue(): ControlValueFor<K> {
     return this.held.snapshot.value;
   }
 
-  setValue(value: ControlValueFor<K>): this {
+  setControlValue(value: ControlValueFor<K>): this {
     return this.withHeld(this.held.with({ value }) as HeldFor<K>);
+  }
+
+  protected get elementState(): ElementStateFor<K> {
+    return { value: this.held.snapshot.value, disabled: this.held.snapshot.disabled } as ElementStateFor<K>;
   }
 
   protected get context(): ValidationContext {

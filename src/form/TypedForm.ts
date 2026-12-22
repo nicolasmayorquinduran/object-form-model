@@ -97,7 +97,7 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Shapes extends F
   addItem<K extends ArrayFieldOf<Payload, Shapes>>(
     _field: K,
     _key: ItemKey,
-    _value?: FieldValueOf<Shapes[K]> extends readonly { readonly value: infer Value }[] ? Value : never,
+    _value?: FieldValueOf<Shapes[K]> extends readonly { readonly controlValue: infer Value }[] ? Value : never,
   ): this {
     throw new Error("Not implemented");
   }
@@ -123,17 +123,17 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Shapes extends F
     throw new Error("Not implemented");
   }
 
-  setValue(_values: FieldValues<Payload, Shapes>): this {
+  setControlValue(_values: FieldValues<Payload, Shapes>): this {
     throw new Error("Not implemented");
   }
 
   /** New current and initial values of the given fields. */
-  patchValue(_values: FieldValues<Payload, Shapes>): this {
+  patchControlValue(_values: FieldValues<Payload, Shapes>): this {
     throw new Error("Not implemented");
   }
 
   /** New initial values of the given fields. Never changes their current values. */
-  setInitialValue(_values: FieldValues<Payload, Shapes>): this {
+  setInitialControlValue(_values: FieldValues<Payload, Shapes>): this {
     throw new Error("Not implemented");
   }
 

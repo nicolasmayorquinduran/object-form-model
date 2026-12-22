@@ -1,12 +1,12 @@
-import type { ElementKind, GroupKind } from "../element/types";
-import type { SnapshotForTag } from "../element/snapshots";
+import type { CheckedKind, ElementKind, FilesKind, GroupKind, NumberKind, OptionsKind, TimeKind } from "../element/types";
+import type { InputSnapshot, SelectSnapshot, SnapshotForTag } from "../element/snapshots";
 import type { ElementAdapter } from "../element/adapter";
 import type { MultipleOptionValue } from "../validation/sets/MultipleOptionValidations";
 import type { kinds } from "./registry";
 
 /**
  * What one kind accepts in a field config (`rules`) and the plain value its control holds
- * (`value`): what `setValue`/`patchValue` take and what `value`/`initialValue` return.
+ * (`value`): what `setControlValue`/`patchControlValue` take and what `controlValue`/`initialControlValue` return.
  */
 export interface KindConfig<Rules, Value> {
   readonly rules: Rules;
@@ -33,8 +33,34 @@ export type RulesFor<Kind extends ElementKind> = KindConfigMap[Kind]["rules"];
 
 export type RuleKeyFor<Kind extends ElementKind> = keyof RulesFor<Kind> & string;
 
-/** What `setValue`/`patchValue` accept and `value`/`initialValue` hold. */
+/** What `setControlValue`/`patchControlValue` accept and `controlValue`/`initialControlValue` hold. */
 export type ControlValueFor<Kind extends ElementKind> = KindConfigMap[Kind]["value"];
+
+interface DisabledState {
+  readonly disabled: boolean;
+}
+
+/**
+ * The element's own properties that make sense for a kind, with the browser's names. `value` is always the
+ * element's: the text of a number input, or what a checkbox would send in a native form (`"on"` by default).
+ */
+export type ElementStateFor<Kind extends ElementKind> = DisabledState &
+  (Kind extends CheckedKind
+    ? Pick<InputSnapshot, "checked" | "value">
+    : Kind extends FilesKind
+      ? Pick<InputSnapshot, "files">
+      : Kind extends ElementKind.SelectMultiple
+        ? Pick<SelectSnapshot, "options">
+        : Kind extends OptionsKind
+          ? Pick<SelectSnapshot, "options"> & { readonly value: string }
+          : Kind extends NumberKind | TimeKind
+            ? Pick<InputSnapshot, "value" | "badInput">
+            : Pick<InputSnapshot, "value">);
+
+/** What custom rules and `toPayload` receive: the element's own properties, plus the value the control builds. */
+export type ControlData<Kind extends ElementKind> = ElementStateFor<Kind> & {
+  readonly controlValue: ControlValueFor<Kind>;
+};
 
 /** What the kind's validation set receives: the control's value, except for a multiple select. */
 export type ValidatedValueFor<Kind extends ElementKind> = Kind extends ElementKind.SelectMultiple

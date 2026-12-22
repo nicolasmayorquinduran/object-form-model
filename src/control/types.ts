@@ -1,17 +1,17 @@
 import type { ElementKind, ItemKind } from "../element/types";
 import type { ItemKey, ValidationResultEnum } from "../validation/types";
 import type { MultipleOptionRules } from "../validation/sets/MultipleOptionValidations";
-import type { ControlValueFor, RulesFor } from "../kind/types";
+import type { ControlData, ControlValueFor, RulesFor } from "../kind/types";
 
 /**
- * A custom rule about the field's own value. It runs even when the field is empty, and it is
+ * A custom rule about the field's own data. It runs even when the field is empty, and it is
  * `NotApplicable` when the field is disabled. A rule that depends on another field is set by a
  * subscription, with `setCustomRule`.
  */
 export interface CustomRule<Kind extends ElementKind> {
   /** Key of its entry in the control's `customErrors`. */
   readonly name: string;
-  validate(value: ControlValueFor<Kind>): ValidationResultEnum;
+  validate(data: ControlData<Kind>): ValidationResultEnum;
   readonly message?: string;
 }
 
@@ -20,13 +20,13 @@ export interface ControlInit<Kind extends ElementKind> {
   readonly kind: Kind;
   /** The payload key, used as the element's `name`. */
   readonly name: string;
-  readonly customRules: readonly CustomRule<Kind>[];
+  readonly customRules?: readonly CustomRule<Kind>[];
 }
 
 /** Everything that changes between copies of a control. */
 export interface ControlState<Kind extends ElementKind> {
-  /** Set by `patchValue` or `setInitialValue`; otherwise the value of the element the control was created with. */
-  readonly initialValue: ControlValueFor<Kind> | undefined;
+  /** Set by `patchControlValue` or `setInitialControlValue`; otherwise the value of the element the control was created with. */
+  readonly initialControlValue: ControlValueFor<Kind> | undefined;
   readonly isTouched: boolean;
   readonly isFocused: boolean;
 }
@@ -47,13 +47,21 @@ export interface ControlAttributes {
 }
 
 /**
- * One item of an array field. The value is the one a single field of that kind holds: a `boolean` for
+ * One item of an array field. `controlValue` is the one a single field of that kind holds: a `boolean` for
  * a checkbox, a `string` for an email, `readonly File[]` for a file input.
  */
 export interface ArrayItem<Kind extends ItemKind> {
   /** Identifies the item for as long as it exists. Never its position, which changes when an item is removed. */
   readonly key: ItemKey;
-  readonly value: ControlValueFor<Kind>;
+  readonly controlValue: ControlValueFor<Kind>;
+}
+
+/** What the custom rules and `toPayload` of an array field receive. */
+export interface ArrayControlData<Kind extends ItemKind> {
+  readonly controlValue: readonly ArrayItem<Kind>[];
+  /** The same items, each with its element's own properties too. */
+  readonly items: readonly (ControlData<Kind> & { readonly key: ItemKey })[];
+  readonly disabled: boolean;
 }
 
 /** Rules about the list itself. They count the items that are neither empty nor disabled. */
@@ -62,7 +70,7 @@ export type ArrayRules = Omit<MultipleOptionRules, "type">;
 /** A custom rule about the whole list of an array field. */
 export interface ArrayCustomRule<Kind extends ItemKind> {
   readonly name: string;
-  validate(value: readonly ArrayItem<Kind>[]): ValidationResultEnum;
+  validate(data: ArrayControlData<Kind>): ValidationResultEnum;
   readonly message?: string;
 }
 
@@ -74,5 +82,5 @@ export interface ArrayControlInit<Kind extends ItemKind> {
   readonly rules: RulesFor<Kind>;
   /** The rules of the list. */
   readonly arrayRules: ArrayRules;
-  readonly customRules: readonly ArrayCustomRule<Kind>[];
+  readonly customRules?: readonly ArrayCustomRule<Kind>[];
 }

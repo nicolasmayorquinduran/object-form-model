@@ -16,8 +16,8 @@ type NumberRules = RulesFor<ElementKind.Number>;
 
 // The arguments of the constructor
 
-const init: ControlInit<ElementKind.Number> = { kind: ElementKind.Number, name: "age", customRules: [] };
-const rangeInit: ControlInit<ElementKind.Range> = { kind: ElementKind.Range, name: "volume", customRules: [] };
+const init: ControlInit<ElementKind.Number> = { kind: ElementKind.Number, name: "age" };
+const rangeInit: ControlInit<ElementKind.Range> = { kind: ElementKind.Range, name: "volume" };
 
 const noRules: NumberRules = {};
 
@@ -45,7 +45,7 @@ const rangeElement50 = new ElementAdapter({ ...emptySnapshot, type: "range", val
 const unreadableElement = new ElementAdapter({ ...emptySnapshot, badInput: true }, handle);
 
 describe("NumberControl", () => {
-  describe("value", () => {
+  describe("controlValue", () => {
     it.each([
       { text: "18", expected: 18 },
       { text: "0", expected: 0 },
@@ -54,43 +54,48 @@ describe("NumberControl", () => {
       { text: "1e3", expected: 1000 },
     ])('reads "$text" as the number $expected', ({ text, expected }) => {
       const element = new ElementAdapter({ ...emptySnapshot, value: text }, handle);
-      expect(new NumberControl(noElement, noRules, init).update(element).value).toBe(expected);
+      expect(new NumberControl(noElement, noRules, init).update(element).controlValue).toBe(expected);
     });
 
     it("is NaN, not 0, when the field is empty", () => {
-      expect(new NumberControl(noElement, noRules, init).update(emptyElement).value).toBe(NaN);
+      expect(new NumberControl(noElement, noRules, init).update(emptyElement).controlValue).toBe(NaN);
     });
 
     it("is NaN when the text is unreadable", () => {
-      expect(new NumberControl(noElement, noRules, init).update(unreadableElement).value).toBe(NaN);
+      expect(new NumberControl(noElement, noRules, init).update(unreadableElement).controlValue).toBe(NaN);
     });
 
     it("an empty field that stays empty has not changed", () => {
       const control = new NumberControl(noElement, noRules, init).update(emptyElement);
       expect(control.hasChanged).toBe(false);
-      expect(control.setValue(NaN)).toBe(control);
+      expect(control.setControlValue(NaN)).toBe(control);
     });
   });
 
-  describe("setValue", () => {
+  describe("setControlValue", () => {
     it.each([18, 0, -5, 1.5])("holds the number %d", (value) => {
-      const control = new NumberControl(noElement, noRules, init).update(emptyElement).setValue(value);
-      expect(control).toMatchObject({ value, initialValue: NaN, hasChanged: true });
+      const control = new NumberControl(noElement, noRules, init).update(emptyElement).setControlValue(value);
+      expect(control).toMatchObject({ controlValue: value, initialControlValue: NaN, hasChanged: true });
+    });
+
+    it("also changes the text that the custom rules and toPayload receive as `value`", () => {
+      const control = new NumberControl(noElement, noRules, init).update(element18).setControlValue(1.5);
+      expect(control.data).toEqual({ controlValue: 1.5, value: "1.5", badInput: false, disabled: false });
     });
 
     it("empties the field with NaN", () => {
       const rules: NumberRules = { required: { parameter: true } };
-      const control = new NumberControl(noElement, rules, init).update(element18).setValue(NaN);
-      expect(control).toMatchObject({ value: NaN, initialValue: 18, hasChanged: true });
+      const control = new NumberControl(noElement, rules, init).update(element18).setControlValue(NaN);
+      expect(control).toMatchObject({ controlValue: NaN, initialControlValue: 18, hasChanged: true });
       expect(control.validationState.errorsState.required?.result).toBe(Invalid);
     });
 
     it.each([
       { value: 18, element: element18 },
       { value: NaN, element: emptyElement },
-    ])("setValue($value) returns the same control when the element that shows that value is read", ({ value, element }) => {
+    ])("setControlValue($value) returns the same control when the element that shows that value is read", ({ value, element }) => {
       const element5 = new ElementAdapter({ ...emptySnapshot, value: "5" }, handle);
-      const control = new NumberControl(noElement, noRules, init).update(element5).setValue(value);
+      const control = new NumberControl(noElement, noRules, init).update(element5).setControlValue(value);
       expect(control.update(element)).toBe(control);
     });
   });
@@ -107,33 +112,33 @@ describe("NumberControl", () => {
 
     it("counts as a change, although its value and the initial one are NaN", () => {
       const control = new NumberControl(noElement, noRules, init).update(emptyElement).update(unreadableElement);
-      expect(control).toMatchObject({ value: NaN, initialValue: NaN, hasChanged: true });
+      expect(control).toMatchObject({ controlValue: NaN, initialControlValue: NaN, hasChanged: true });
     });
 
-    it("stays when setInitialValue is called", () => {
+    it("stays when setInitialControlValue is called", () => {
       const control = new NumberControl(noElement, noRules, init)
         .update(emptyElement)
         .update(unreadableElement)
-        .setInitialValue(18);
-      expect(control).toMatchObject({ value: NaN, initialValue: 18, hasChanged: true });
+        .setInitialControlValue(18);
+      expect(control).toMatchObject({ controlValue: NaN, initialControlValue: 18, hasChanged: true });
       expect(control.validationState.result).toBe(Invalid);
     });
 
-    it.each([18, NaN])("is removed by patchValue(%d)", (value) => {
+    it.each([18, NaN])("is removed by patchControlValue(%d)", (value) => {
       const control = new NumberControl(noElement, noRules, init)
         .update(emptyElement)
         .update(unreadableElement)
-        .patchValue(value);
-      expect(control).toMatchObject({ value, initialValue: value, hasChanged: false });
+        .patchControlValue(value);
+      expect(control).toMatchObject({ controlValue: value, initialControlValue: value, hasChanged: false });
       expect(control.validationState.result).not.toBe(Invalid);
     });
 
-    it.each([18, NaN])("is removed by setValue(%d)", (value) => {
+    it.each([18, NaN])("is removed by setControlValue(%d)", (value) => {
       const control = new NumberControl(noElement, noRules, init)
         .update(emptyElement)
         .update(unreadableElement)
-        .setValue(value);
-      expect(control.value).toBe(value);
+        .setControlValue(value);
+      expect(control.controlValue).toBe(value);
       expect(control.validationState.result).not.toBe(Invalid);
     });
 
@@ -142,7 +147,7 @@ describe("NumberControl", () => {
         .update(emptyElement)
         .update(unreadableElement)
         .reset();
-      expect(control).toMatchObject({ value: NaN, hasChanged: false });
+      expect(control).toMatchObject({ controlValue: NaN, hasChanged: false });
       expect(control.validationState.result).toBe(NotApplicable);
     });
   });
@@ -159,12 +164,17 @@ describe("NumberControl", () => {
       expect(control.update(element18).validationState.result).toBe(Valid);
     });
 
-    it("gives the number to the custom rules", () => {
+    it("gives the custom rules the number, and the text of the input as `value`", () => {
       const validate = vi.fn<CustomRule<ElementKind.Number>["validate"]>(() => Valid);
       const customRules = [{ name: "custom", validate }];
       const control = new NumberControl(noElement, noRules, { ...init, customRules }).update(element18);
       expect(control.validationState.result).toBe(Valid);
-      expect(validate).toHaveBeenCalledWith(18);
+      expect(validate).toHaveBeenCalledWith({
+        controlValue: 18,
+        value: "18",
+        badInput: false,
+        disabled: false,
+      });
     });
   });
 
@@ -190,7 +200,7 @@ describe("NumberControl", () => {
     it("works like a number, with its own type", () => {
       const rules: RulesFor<ElementKind.Range> = { max: { parameter: 40 } };
       const control = new NumberControl(noRangeElement, rules, rangeInit).update(rangeElement50);
-      expect(control.value).toBe(50);
+      expect(control.controlValue).toBe(50);
       expect(control.validationState.result).toBe(Invalid);
       expect(control.attributes).toEqual({ name: "volume", type: "range", max: 40 });
     });

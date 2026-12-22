@@ -1,23 +1,27 @@
 import { FormControl } from "../FormControl";
 import type { ElementKind } from "../../element/types";
-import type { ControlValueFor } from "../../kind/types";
+import type { ControlValueFor, ElementStateFor } from "../../kind/types";
 import type { ValidationContext } from "../../validation/types";
 import { TextValidations } from "../../validation/sets/TextValidations";
 
 /**
- * Control for `<textarea>`. Its value is the snapshot's `value`.
+ * Control for `<textarea>`. Its `controlValue` is the snapshot's `value`.
  */
 export class TextareaControl extends FormControl<ElementKind.Textarea> {
-  get value(): ControlValueFor<ElementKind.Textarea> {
+  get controlValue(): ControlValueFor<ElementKind.Textarea> {
     return this.held.snapshot.value;
   }
 
-  setValue(value: ControlValueFor<ElementKind.Textarea>): this {
+  setControlValue(value: ControlValueFor<ElementKind.Textarea>): this {
     return this.withHeld(this.held.with({ value }));
   }
 
   get validators() {
     return new TextValidations(this.rules);
+  }
+
+  protected get elementState(): ElementStateFor<ElementKind.Textarea> {
+    return { value: this.held.snapshot.value, disabled: this.held.snapshot.disabled };
   }
 
   protected get context(): ValidationContext {

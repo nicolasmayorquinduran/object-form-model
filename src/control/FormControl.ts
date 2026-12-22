@@ -3,7 +3,9 @@ import { ValidationResultEnum, type ErrorState, type ValidationContext, type Val
 import { combineResults, type ValidationsTemplate } from "../validation/ValidationsTemplate";
 import type {
   AdapterFor,
+  ControlData,
   ControlValueFor,
+  ElementStateFor,
   HeldFor,
   RuleKeyFor,
   RulesFor,
@@ -33,19 +35,28 @@ export abstract class FormControl<Kind extends ElementKind> {
 
   // ---- Defined per kind by subclasses
 
-  /** The current value: what `setValue` accepts, and what `toPayload` and custom rules receive. */
-  abstract get value(): ControlValueFor<Kind>;
+  /**
+   * The current value, built from the element's state according to the kind: a `boolean` for a checkbox, a
+   * `number` for a number input… It is what `setControlValue` accepts. Not to be confused with the element's `value`.
+   */
+  abstract get controlValue(): ControlValueFor<Kind>;
 
-  /** New current value. Never changes `initialValue`. */
-  abstract setValue(value: ControlValueFor<Kind>): this;
+  /**
+   * New current value. The element's property it comes from changes with it (`checked` in a checkbox, whose
+   * `value` stays the same), so `data` is always consistent. Never changes `initialControlValue`.
+   */
+  abstract setControlValue(value: ControlValueFor<Kind>): this;
 
   /** The kind's validation set: created with this control's rules, it validates `validatedValue`. */
   abstract get validators(): ValidationsTemplate<RulesFor<Kind>, ValidatedValueFor<Kind>>;
 
-  /** `value` as the validation set takes it. The same value, except for a multiple select. */
+  /** `controlValue` as the validation set takes it. The same value, except for a multiple select. */
   protected get validatedValue(): ValidatedValueFor<Kind> {
-    return this.value as ValidatedValueFor<Kind>;
+    return this.controlValue as ValidatedValueFor<Kind>;
   }
+
+  /** The element's own properties that make sense for the kind, with the browser's names. */
+  protected abstract get elementState(): ElementStateFor<Kind>;
 
   /** What the validators need from the element besides the value. */
   protected abstract get context(): ValidationContext;
@@ -59,8 +70,8 @@ export abstract class FormControl<Kind extends ElementKind> {
       init: ControlInit<Kind>,
       state: Partial<ControlState<Kind>>,
     ) => this;
-    const next = new Control(held, this.rules, this.init, { ...this.state, initialValue: this.initialValue });
-    return sameValue(next.value, this.value) ? this : next;
+    const next = new Control(held, this.rules, this.init, { ...this.state, initialControlValue: this.initialControlValue });
+    return sameValue(next.controlValue, this.controlValue) ? this : next;
   }
 
   // ---- Derived state
@@ -73,27 +84,32 @@ export abstract class FormControl<Kind extends ElementKind> {
     return this.init.kind;
   }
 
-  get initialValue(): ControlValueFor<Kind> {
-    return this.state.initialValue ?? this.value;
+  get initialControlValue(): ControlValueFor<Kind> {
+    return this.state.initialControlValue ?? this.controlValue;
+  }
+
+  /** What custom rules and `toPayload` receive: the element's own properties, plus `controlValue`. */
+  get data(): ControlData<Kind> {
+    return { ...this.elementState, controlValue: this.controlValue };
   }
 
   /** Rules and custom rules combined: `Invalid > Valid > NotApplicable`. */
   get validationState(): ValidationsState<RuleKeyFor<Kind>> {
     const rules = this.validators.validate(this.validatedValue, this.context);
     const customErrors: Record<string, ErrorState> = {};
-    for (const rule of this.init.customRules) {
+    for (const rule of this.init.customRules ?? []) {
       const result = this.context.disabled
         ? ValidationResultEnum.NotApplicable
-        : rule.validate(this.value);
+        : rule.validate(this.data);
       customErrors[rule.name] = { type: "customError", result, message: rule.message };
     }
     const results = [rules.result, ...Object.values(customErrors).map((e) => e.result)];
     return { result: combineResults(results), errorsState: rules.errorsState, customErrors };
   }
 
-  /** Shallow comparison of `value` against `initialValue`. */
+  /** Shallow comparison of `controlValue` against `initialControlValue`. */
   get hasChanged(): boolean {
-    return !sameValue(this.value, this.initialValue);
+    return !sameValue(this.controlValue, this.initialControlValue);
   }
 
   get isTouched(): boolean {
@@ -116,8 +132,8 @@ export abstract class FormControl<Kind extends ElementKind> {
   // ---- State changes
 
   /**
-   * Takes a new snapshot of an element. The first one sets `initialValue` unless `patchValue`
-   * or `setInitialValue` already did. Groups match the adapter to an option by `value`, and append unknown values.
+   * Takes a new snapshot of an element. The first one sets `initialControlValue` unless `patchControlValue`
+   * or `setInitialControlValue` already did. Groups match the adapter to an option by `value`, and append unknown values.
    * Throws when the snapshot's `type`/`multiple` does not match the declared kind.
    */
   update(_adapter: AdapterFor<Kind>): this {
@@ -132,17 +148,17 @@ export abstract class FormControl<Kind extends ElementKind> {
     throw new Error("Not implemented");
   }
 
-  /** New current value and `initialValue`, so the field has not changed any more. */
-  patchValue(_value: ControlValueFor<Kind>): this {
+  /** New current value and `initialControlValue`, so the field has not changed any more. */
+  patchControlValue(_value: ControlValueFor<Kind>): this {
     throw new Error("Not implemented");
   }
 
-  /** New `initialValue`. Never changes the current value. */
-  setInitialValue(_value: ControlValueFor<Kind>): this {
+  /** New `initialControlValue`. Never changes the current value. */
+  setInitialControlValue(_value: ControlValueFor<Kind>): this {
     throw new Error("Not implemented");
   }
 
-  /** Restores `initialValue` (or the empty value) and clears `isTouched`. Keeps `isFocused` and the rules. */
+  /** Restores `initialControlValue` (or the empty value) and clears `isTouched`. Keeps `isFocused` and the rules. */
   reset(): this {
     throw new Error("Not implemented");
   }

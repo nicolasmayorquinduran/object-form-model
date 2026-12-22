@@ -2,7 +2,7 @@ import type { ItemKind } from "../element/types";
 import type { AdapterFor, ControlValueFor, RulesFor } from "../kind/types";
 import type { ItemKey, ValidationsState } from "../validation/types";
 import type { FormControl } from "./FormControl";
-import type { ArrayControlInit, ArrayCustomRule, ArrayItem, ArrayRules } from "./types";
+import type { ArrayControlData, ArrayControlInit, ArrayCustomRule, ArrayItem, ArrayRules } from "./types";
 
 /** An item's key and the control that holds its state. */
 export interface ArrayItemControl<Kind extends ItemKind> {
@@ -22,7 +22,7 @@ export class FormArrayControl<Kind extends ItemKind> {
   constructor(
     readonly items: readonly ArrayItemControl<Kind>[],
     protected readonly init: ArrayControlInit<Kind>,
-    protected readonly state: { readonly initialValue?: readonly ArrayItem<Kind>[] } = {},
+    protected readonly state: { readonly initialControlValue?: readonly ArrayItem<Kind>[] } = {},
   ) {}
 
   // ---- Derived state
@@ -36,11 +36,16 @@ export class FormArrayControl<Kind extends ItemKind> {
     return this.init.kind;
   }
 
-  get value(): readonly ArrayItem<Kind>[] {
+  get controlValue(): readonly ArrayItem<Kind>[] {
     throw new Error("Not implemented");
   }
 
-  get initialValue(): readonly ArrayItem<Kind>[] {
+  /** What the custom rules about the list and `toPayload` receive. */
+  get data(): ArrayControlData<Kind> {
+    throw new Error("Not implemented");
+  }
+
+  get initialControlValue(): readonly ArrayItem<Kind>[] {
     throw new Error("Not implemented");
   }
 
@@ -80,14 +85,14 @@ export class FormArrayControl<Kind extends ItemKind> {
     throw new Error("Not implemented");
   }
 
-  /** The only way to delete an item, besides `setValue`, `patchValue` and `reset`. */
+  /** The only way to delete an item, besides `setControlValue`, `patchControlValue` and `reset`. */
   removeItem(_key: ItemKey): this {
     throw new Error("Not implemented");
   }
 
   /**
    * Takes a new snapshot of an item's element. An unknown key adds the item, and also adds it to
-   * `initialValue` unless `patchValue` or `setInitialValue` was called: that is how a list of checkboxes is first read.
+   * `initialControlValue` unless `patchControlValue` or `setInitialControlValue` was called: that is how a list of checkboxes is first read.
    */
   update(_key: ItemKey, _adapter: AdapterFor<Kind>): this {
     throw new Error("Not implemented");
@@ -99,17 +104,17 @@ export class FormArrayControl<Kind extends ItemKind> {
   }
 
   /** Replaces the whole list, order included. Items are matched by key and keep their state. */
-  setValue(_value: readonly ArrayItem<Kind>[]): this {
+  setControlValue(_value: readonly ArrayItem<Kind>[]): this {
     throw new Error("Not implemented");
   }
 
-  /** Replaces the whole list and `initialValue`. */
-  patchValue(_value: readonly ArrayItem<Kind>[]): this {
+  /** Replaces the whole list and `initialControlValue`. */
+  patchControlValue(_value: readonly ArrayItem<Kind>[]): this {
     throw new Error("Not implemented");
   }
 
-  /** New `initialValue`. Never changes the items. */
-  setInitialValue(_value: readonly ArrayItem<Kind>[]): this {
+  /** New `initialControlValue`. Never changes the items. */
+  setInitialControlValue(_value: readonly ArrayItem<Kind>[]): this {
     throw new Error("Not implemented");
   }
 

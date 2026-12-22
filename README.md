@@ -39,9 +39,9 @@ framework event ──▶ adapter (frozen snapshot) ──▶ TypedForm / FormCo
 
 ```
 element ─▶ adapters[tag](element) ─▶ ElementAdapter { snapshot, handle }      (framework package)
-        ─▶ FormControl subclass for the kind ─▶ value + validation context    (core)
-        ─▶ ValidationsTemplate.validate(value, context) + custom rules(value)
-        ─▶ toPayload(value) ─▶ Payload[K]                                     (TypedForm.getPayload)
+        ─▶ FormControl subclass for the kind ─▶ controlValue + context        (core)
+        ─▶ ValidationsTemplate.validate(controlValue, context) + custom rules(data)
+        ─▶ toPayload(data) ─▶ Payload[K]                                      (TypedForm.getPayload)
 ```
 
 ### Responsibilities
@@ -57,7 +57,7 @@ element ─▶ adapters[tag](element) ─▶ ElementAdapter { snapshot, handle }
 ### Conventions
 
 - **Immutability.** Every state change returns a new instance, or the same instance when nothing changed, so frameworks can detect changes by reference. A new form reuses every control that didn't change.
-- **State changes vs commands.** State changes (`markFocused`, `setValue`…) return a new instance. Commands (`focusField`, `focusFirstInvalid`) act through the adapter's handle, never change state, and return whether something was focused.
+- **State changes vs commands.** State changes (`markFocused`, `setControlValue`…) return a new instance. Commands (`focusField`, `focusFirstInvalid`) act through the adapter's handle, never change state, and return whether something was focused.
 - **No `any`.** Every field's rules, values and element type are checked by the compiler.
 
 ---
@@ -81,35 +81,36 @@ const form = createTypedForm<User>()({
   fields: {
     age: {
       kind: ElementKind.Number,
-      toPayload: (age) => age, // a number: each kind's value is typed
+      toPayload: ({ controlValue }) => controlValue, // a number: typed by the kind
       rules: { required: { parameter: true }, min: { parameter: 18, message: "Adults only" } },
     },
     email: {
       kind: ElementKind.Email,
-      toPayload: (email) => email,
+      toPayload: ({ controlValue }) => controlValue,
       rules: { required: { parameter: true }, type: { message: "Invalid email" } },
     },
     role: {
       kind: ElementKind.Select,
-      toPayload: (role) => role || undefined,
+      toPayload: ({ controlValue }) => controlValue || undefined,
     },
     password: {
       kind: ElementKind.Password,
-      toPayload: (password) => password,
+      toPayload: ({ controlValue }) => controlValue,
       rules: { required: { parameter: true }, minLength: { parameter: 8 } },
     },
     confirmPassword: {
       kind: ElementKind.Password,
-      toPayload: (confirmPassword) => confirmPassword,
+      toPayload: ({ controlValue }) => controlValue,
     },
   },
   subscriptions: {
     // confirmPassword reacts to the value of password
     confirmPassword: ({ on }) => {
-      on("password", "value", (password, confirmPassword) =>
+      on("password", "controlValue", (password, confirmPassword) =>
         confirmPassword.setCustomRule({
           name: "matchesPassword",
-          validate: (value) => (value === password ? ValidationResultEnum.Valid : ValidationResultEnum.Invalid),
+          validate: ({ controlValue }) =>
+            controlValue === password ? ValidationResultEnum.Valid : ValidationResultEnum.Invalid,
           message: "Passwords don't match",
         }));
     },
@@ -122,7 +123,7 @@ next.controls.age.validationState.result;           // ValidationResultEnum
 next.getPayload();                                  // User | PayloadError
 ```
 
-You give `createTypedForm` the payload type; the element types and each field's `kind` are inferred from the config. TypeScript can't infer some type arguments while others are given in the same call, hence the extra `()`. Each field's `kind` then narrows its `rules`, `value`, `setValue` values and `updateField` element type.
+You give `createTypedForm` the payload type; the element types and each field's `kind` are inferred from the config. TypeScript can't infer some type arguments while others are given in the same call, hence the extra `()`. Each field's `kind` then narrows its `rules`, `controlValue`, `setControlValue` values and `updateField` element type.
 
 To declare the fields separately, use `satisfies`. A type annotation (`const fields: FieldsConfig<User> = …`) compiles, but loses each field's kind:
 
@@ -158,9 +159,9 @@ If a snapshot's `type` (or a select's `multiple`) doesn't match the declared kin
 ```ts
 interface FieldConfig<Payload, K, Kind> {
   kind: Kind;
-  toPayload(value: ControlValueFor<Kind>): Payload[K]; // required: converts the value to the DTO's type
+  toPayload(data: ControlData<Kind>): Payload[K];    // required: converts the value to the DTO's type
   rules?: RulesFor<Kind>;                            // only the rules of this kind's validation set
-  customRules?: CustomRule<Kind>[];                  // custom rules about this field's value
+  customRules?: CustomRule<Kind>[];                  // custom rules about this field
 }
 // With `array: true`, the field repeats its kind: see Array fields
 ```
@@ -169,7 +170,9 @@ interface FieldConfig<Payload, K, Kind> {
 
 ### Values
 
-Each kind declares one plain value type in the `kinds` list (`ControlValueFor<Kind>`). It is what `setValue` / `setInitialValue` / `patchValue` take, what `value` / `initialValue` hold, and what `toPayload` and custom rules receive:
+**`controlValue` is the field's current value, which the control builds from its element according to the kind.** It isn't always the element's own `value`: a checkbox's `controlValue` is `true` or `false`, while its `value` in HTML is a text (`"on"` by default).
+
+It's also what `setControlValue` / `setInitialControlValue` / `patchControlValue` take, and what `initialControlValue` holds:
 
 | Kinds | Value |
 |---|---|
@@ -180,24 +183,48 @@ Each kind declares one plain value type in the `kinds` list (`ControlValueFor<Ki
 | file | `readonly File[]` (a browser can't show these files in the input; the framework decides how to handle that) |
 | select, group:radio | `string` |
 | select:multiple | `readonly string[]` |
-| any array field | `readonly { key, value }[]` (see [Array fields](#array-fields)) |
+| any array field | `readonly { key, controlValue }[]` (see [Array fields](#array-fields)) |
+
+**Custom rules and `toPayload` receive an object** (`control.data`) with `controlValue` and the element's own properties, with the browser's names:
+
+| Kinds | Besides `controlValue` and `disabled` |
+|---|---|
+| text-like, textarea, color | `value` |
+| number, range, and every date or time kind | `value` (the input's text), `badInput` |
+| checkbox | `checked`, `value` (what a native form would send) |
+| file | `files` |
+| select, group:radio | `value`, `options: { value, selected, disabled }[]` |
+| select:multiple | `options: { value, selected, disabled }[]` |
+| any array field | `items`: the data of each item, with its `key` |
+
+```ts
+validate: ({ checked }) => (checked ? ValidationResultEnum.Valid : ValidationResultEnum.Invalid), // a checkbox
+toPayload: ({ controlValue }) => new Date(controlValue),                                           // a date
+```
+
+**Both always agree.** When you change the `controlValue`, the element's property it comes from changes too. A checkbox's `value` isn't that property, so it stays the same:
+
+```ts
+control.data;                       // { controlValue: false, checked: false, value: "optionA", disabled: false }
+control.setControlValue(true).data; // { controlValue: true,  checked: true,  value: "optionA", disabled: false }
+```
 
 - **Three ways to change values**, for example with data that arrives from the server:
 
-  | Method | `value` | `initialValue` |
+  | Method | `controlValue` | `initialControlValue` |
   |---|---|---|
-  | `setValue` | changes | stays |
-  | `setInitialValue` | stays | changes |
-  | `patchValue` | changes | changes |
+  | `setControlValue` | changes | stays |
+  | `setInitialControlValue` | stays | changes |
+  | `patchControlValue` | changes | changes |
 
-  `patchValue` also replaces what the user typed. To keep it, call `setInitialValue` for the fields whose `hasChanged` is `true`.
-- **`initialValue` is inferred.** It's whatever `patchValue` or `setInitialValue` last set. If neither was called, it's the value that a [subscription](#subscriptions) set when the form was created, or else the first snapshot taken from the element. If `setValue` is called before any element is read, the initial value stays empty, so it counts as a change.
-- **`hasChanged`** compares the current value with `initialValue` (shallow comparison). Unreadable text in a number or time field (such as `1e`) always counts as a change, although its value looks empty.
-- **`reset()`** restores `initialValue` and clears `isTouched`.
+  `patchControlValue` also replaces what the user typed. To keep it, call `setInitialControlValue` for the fields whose `hasChanged` is `true`.
+- **`initialControlValue` is inferred.** It's whatever `patchControlValue` or `setInitialControlValue` last set. If neither was called, it's the value that a [subscription](#subscriptions) set when the form was created, or else the first snapshot taken from the element. If `setControlValue` is called before any element is read, the initial value stays empty, so it counts as a change.
+- **`hasChanged`** compares the current value with `initialControlValue` (shallow comparison). Unreadable text in a number or time field (such as `1e`) always counts as a change, although its value looks empty.
+- **`reset()`** restores `initialControlValue` and clears `isTouched`.
 
 ### Validation context
 
-Each validation set is typed by the value it validates (`ValidationsTemplate<Rules, Value>`, `ValidationStrategy<Parameter, Value>`), so a rule only sees what its kind holds. The set receives the control's `value` as it is (only a multiple select turns its list into a map, see [`MultipleOptionValidations`](#rules-by-set)), so a value that came from the DOM and one set with `setValue` validate the same way. What a rule needs besides the value travels in a context that the control builds from its snapshot:
+Each validation set is typed by the value it validates (`ValidationsTemplate<Rules, Value>`, `ValidationStrategy<Parameter, Value>`), so a rule only sees what its kind holds. The set receives the `controlValue` as it is (only a multiple select turns its list into a map, see [`MultipleOptionValidations`](#rules-by-set)), so a value that came from the DOM and one set with `setControlValue` validate the same way. What a rule needs besides the value travels in a context that the control builds from its snapshot:
 
 ```ts
 interface ValidationContext {
@@ -249,24 +276,24 @@ emails: {
   array: true,
   rules: { type: { message: "Invalid email" } },                              // each item
   arrayRules: { required: { parameter: true }, maxLength: { parameter: 5 } }, // the list
-  toPayload: (items) => items.map((item) => item.value),
+  toPayload: ({ items }) => items.map((item) => item.controlValue),
 },
 colors: {
   kind: ElementKind.Checkbox,
   array: true,
   arrayRules: { minLength: { parameter: 2, message: "Choose two or more" } },
-  toPayload: (items) => items.filter((item) => item.value).map((item) => String(item.key)),
+  toPayload: ({ items }) => items.filter((item) => item.checked).map((item) => String(item.key)),
 },
 ```
 
-Its control is a `FormArrayControl`. It holds one `FormControl` per item, and its value is a list of `{ key, value }`. Each `value` is the one a single field of that kind holds: `string` for an email, `boolean` for a checkbox, `readonly File[]` for a file.
+Its control is a `FormArrayControl`. It holds one `FormControl` per item, and its `controlValue` is a list of `{ key, controlValue }`. Each item's `controlValue` is the one a single field of that kind holds: `string` for an email, `boolean` for a checkbox, `readonly File[]` for a file.
 
 - **Keys** are a `string` or a `number` that identifies the item for as long as it exists. A list of checkboxes uses each option's value; in other lists the app creates them. Don't use the item's position: it changes when another item is removed.
 - **Two levels of rules.** Each item is validated by its kind's set, with `rules`. The list is validated by `MultipleOptionValidations`, with `arrayRules`. The control's `result` combines both, but its `errorsState` is only about the list: each item's errors are in its own control, in `items`.
 - **The list rules count only the items that are neither empty nor disabled.** Two checked boxes out of five count as 2, and an email input that is still empty doesn't count.
-- `addItem(field, key, value?)` and `removeItem(field, key)` change the list. `setValue` replaces the whole list, order included; items that keep their key keep their state.
-- **Unmounting an element doesn't delete its item.** Only `removeItem`, `setValue`, `patchValue` and `reset` do.
-- `updateField(field, element, key)` says which item the element belongs to. An unknown key adds the item, so a list of checkboxes fills itself as its elements mount. Those items are also part of `initialValue`, unless `patchValue` or `setInitialValue` was called; items added with `addItem` are a change.
+- `addItem(field, key, value?)` and `removeItem(field, key)` change the list. `setControlValue` replaces the whole list, order included; items that keep their key keep their state.
+- **Unmounting an element doesn't delete its item.** Only `removeItem`, `setControlValue`, `patchControlValue` and `reset` do.
+- `updateField(field, element, key)` says which item the element belongs to. An unknown key adds the item, so a list of checkboxes fills itself as its elements mount. Those items are also part of `initialControlValue`, unless `patchControlValue` or `setInitialControlValue` was called; items added with `addItem` are a change.
 - The array is disabled when it has items and all of them are disabled.
 - `setRules` changes the rules of every item, `setArrayRules` the rules of the list, and `setCustomRule` the custom rules about the list.
 
@@ -281,12 +308,13 @@ The immutable state of one field. It doesn't know about `Payload`.
 | `name`, `kind` | the payload key and the declared kind |
 | `validators` | the kind's validation set, created with this field's rules (see [Validation context](#validation-context)) |
 | `validationState` | `{ result, errorsState, customErrors }` |
-| `value`, `initialValue`, `hasChanged` | see [Values](#values) |
+| `controlValue`, `initialControlValue`, `hasChanged` | see [Values](#values) |
+| `data` | what custom rules and `toPayload` receive: see [Values](#values) |
 | `isTouched`, `isFocused`, `isDisabled` | interaction state, plus `disabled` from the snapshot |
 | `attributes` | `{ name, type, multiple, required, minLength, … }` as plain data, for framework hooks to spread |
 | `update(adapter)` | takes a new snapshot |
 | `removeElement(adapter?)` | the element unmounted: a radio group drops that option, other kinds keep their value |
-| `setValue(value)` / `setInitialValue(value)` / `patchValue(value)` / `reset()` | see [Values](#values) |
+| `setControlValue(value)` / `setInitialControlValue(value)` / `patchControlValue(value)` / `reset()` | see [Values](#values) |
 | `markFocused()` / `markBlurred()` / `markTouched()` | interaction state changes (`markBlurred` also touches the field) |
 | `setRules(rules)` / `setCustomRule(rule)` | add or replace rules, usually from a [subscription](#subscriptions) |
 | `focusElement(options?)` | command; returns `false` when there is no element to focus |
@@ -304,7 +332,7 @@ The immutable state of one field. It doesn't know about `Payload`.
 | `removeElement(field, element?)` | the framework unmounted an element |
 | `addItem(field, key, value?)` / `removeItem(field, key)` | only for [array fields](#array-fields) |
 | `markFocused(field)` / `markBlurred(field)` / `markTouched(field)` / `markAllTouched()` | interaction state changes |
-| `setValue(values)` / `setInitialValue(values)` / `patchValue(values)` / `reset()` | values per field, typed by kind |
+| `setControlValue(values)` / `setInitialControlValue(values)` / `patchControlValue(values)` / `reset()` | values per field, typed by kind |
 | `focusField(field)` | command; returns `false` when the field has no element |
 | `focusFirstInvalid()` | command; returns `{ focused, skipped }` (see below) |
 
@@ -337,9 +365,9 @@ Each reason has the `field`, the `rule` that fails (or the custom rule's name) a
 A field can pass its rules and still have no value for the payload: an optional number that is empty is `NaN`, and a disabled field isn't validated. For those cases, throw a `ToPayloadError` in `toPayload`. It becomes one more reason, with `rule: "toPayload"`. Any other error is treated as a bug and isn't caught.
 
 ```ts
-toPayload: (age) => {
-  if (Number.isNaN(age)) throw new ToPayloadError("age is empty");
-  return age;
+toPayload: ({ controlValue }) => {
+  if (Number.isNaN(controlValue)) throw new ToPayloadError("age is empty");
+  return controlValue;
 },
 ```
 
@@ -465,13 +493,13 @@ It validates a `ReadonlyMap<ItemKey, unknown>`, so no key is repeated: the selec
 ```ts
 interface CustomRule<Kind> {
   name: string;                                  // key in the control's customErrors
-  validate(value: ControlValueFor<Kind>): ValidationResultEnum;
+  validate(data: ControlData<Kind>): ValidationResultEnum;
   message?: string;
 }
 ```
 
 - They return the enum, so a rule can say "doesn't apply right now" (`NotApplicable`).
-- They only receive the field's own value, before `toPayload`: an empty number is `NaN`, and an empty text is `""`. A rule that depends on another field is set by a [subscription](#subscriptions).
+- They only receive the field's own [data](#values): its `controlValue` (an empty number is `NaN`, an empty text is `""`) and its element's properties. A rule that depends on another field is set by a [subscription](#subscriptions).
 - They **run even when the field is empty**. They're `NotApplicable` when the field is disabled.
 - Their results go into `customErrors`, with `type: "customError"` (the browser's `ValidityState` key for custom checks).
 
@@ -490,11 +518,11 @@ createTypedForm<Order>()({ // interface Order { age: number; license: string; to
   subscriptions: {
     license: ({ on }) => {
       // Only adults need a license
-      on("age", (age) => age.value >= 18, (isAdult, license) =>
+      on("age", (age) => age.controlValue >= 18, (isAdult, license) =>
         license.setRules({ required: { parameter: isAdult } }));
     },
     shipping: ({ on }) => {
-      on("total", "value", (total, shipping) => shipping.setValue(total > 100 ? 0 : 10));
+      on("total", "controlValue", (total, shipping) => shipping.setControlValue(total > 100 ? 0 : 10));
     },
   },
 });
@@ -502,12 +530,12 @@ createTypedForm<Order>()({ // interface Order { age: number; license: string; to
 
 **What to watch** is one of these:
 
-- The name of any public property of the control, such as `"value"`, `"isTouched"`, `"isDisabled"` or `"validationState"`.
+- The name of any public property of the control, such as `"controlValue"`, `"isTouched"`, `"isDisabled"` or `"validationState"`.
 - A function, for something inside a property or a combination: `(email) => email.validationState.result`.
 
 **When it runs:**
 
-- Once when the form is created, so a rule set by a subscription exists from the start. A value set at that moment is also the field's `initialValue`, so the new form hasn't changed. After that, `setValue` counts as a change, as usual.
+- Once when the form is created, so a rule set by a subscription exists from the start. A value set at that moment is also the field's `initialControlValue`, so the new form hasn't changed. After that, `setControlValue` counts as a change, as usual.
 - After that, every time what it watches changes. Contents are compared, not references, so reading `validationState` again isn't a change.
 - Before the new form is returned. You never see a form with half of its reactions.
 - A reaction can trigger others. If they never settle, the form throws a `SubscriptionLoopError` with the fields involved.
@@ -529,7 +557,7 @@ The library throws only for mistakes in the app or in the framework integration.
 | Error | Thrown when | Data |
 |---|---|---|
 | `InvalidAcceptError` | an item of an `accept` rule isn't a MIME type, a group such as `image/*`, or an extension with its dot | `accept` |
-| `InvalidLimitError` | the `min` or `max` of a time field isn't a real date or time in the input's own format | `limit` |
+| `InvalidLimitError` | the `min` or `max` of a time field isn't a real date or time, or is written for another kind (`"08:30"` in a date field) | `limit`, `kind` (only when it's for another kind) |
 | `InvalidPatternError` | a `pattern` rule isn't a valid regular expression | `pattern` |
 | `InvalidStepError` | a `step` rule isn't a finite number greater than 0 | `step` |
 | `KindMismatchError` | the element isn't of the kind its field declares | `field`, `kind`, `received` |
