@@ -1,4 +1,4 @@
-import type { ElementKind } from "./element/types";
+import { ElementKind, type TimeKind } from "./element/types";
 import type { ItemKey } from "./validation/types";
 
 /** Identifies each error the library throws. Stable: safe to log, or to compare with. */
@@ -37,10 +37,26 @@ export class InvalidLimitError extends FormModelError {
   override readonly name = "InvalidLimitError";
   readonly code = FormModelErrorCode.InvalidLimit;
 
-  constructor(readonly limit: string) {
-    super(`The limit "${limit}" is not a valid date or time. Write it as the input does, for example "2024-01-31" or "08:30".`);
+  constructor(
+    readonly limit: string,
+    /** The kind of the field, when the limit is a real date or time but was written for another kind. */
+    readonly kind?: TimeKind,
+  ) {
+    super(
+      kind === undefined
+        ? `The limit "${limit}" is not a valid date or time. Write it as the input does, for example "2024-01-31" or "08:30".`
+        : `The limit "${limit}" is not valid for "${kind}". Write it as that input does, for example "${limitExamples[kind]}".`,
+    );
   }
 }
+
+const limitExamples: Readonly<Record<TimeKind, string>> = {
+  [ElementKind.Date]: "2024-01-31",
+  [ElementKind.Time]: "08:30",
+  [ElementKind.DatetimeLocal]: "2024-01-31T08:30",
+  [ElementKind.Month]: "2024-01",
+  [ElementKind.Week]: "2024-W05",
+};
 
 /** A `pattern` rule is not a valid regular expression. */
 export class InvalidPatternError extends FormModelError {

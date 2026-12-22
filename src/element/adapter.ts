@@ -12,7 +12,7 @@ export interface ElementHandle {
 /**
  * Immutable adapter: a frozen snapshot plus an optional handle to the live element. Provided by
  * the core; framework packages only build snapshots and handles. An adapter without a handle
- * holds a value that no element has been given for yet (for example after `setValue` before
+ * holds a value that no element has been given for yet (for example after `setControlValue` before
  * the first render).
  */
 export class ElementAdapter<Snapshot extends ElementSnapshot> {

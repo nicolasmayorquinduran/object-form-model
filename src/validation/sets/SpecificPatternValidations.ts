@@ -24,7 +24,7 @@ export class UrlType extends BuiltInValidationStrategy<string> {
   }
 }
 
-/** `#rrggbb`. A color picker cannot produce anything else, but `setValue` can. */
+/** `#rrggbb`. A color picker cannot produce anything else, but `setControlValue` can. */
 export class ColorType extends BuiltInValidationStrategy<string> {
   readonly errorType = "typeMismatch" as const;
   isValid(_value: string): boolean {

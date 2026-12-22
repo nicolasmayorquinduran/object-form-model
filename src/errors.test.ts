@@ -44,6 +44,14 @@ describe("library errors", () => {
     expect(error.message).toContain("31/01/2024");
   });
 
+  it("InvalidLimitError says how to write the limit when it is for another kind", () => {
+    const error = new InvalidLimitError("08:30", ElementKind.Date);
+    expect(error).toMatchObject({ limit: "08:30", kind: ElementKind.Date });
+    expect(error.message).toBe(
+      'The limit "08:30" is not valid for "input:date". Write it as that input does, for example "2024-01-31".',
+    );
+  });
+
   it("InvalidPatternError says which pattern is wrong", () => {
     const error = new InvalidPatternError("[0-9");
     expect(error.pattern).toBe("[0-9");

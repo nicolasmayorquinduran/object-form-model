@@ -56,7 +56,7 @@ export type GroupKind = ElementKind.RadioGroup;
 /** Kinds that an array field can repeat. A radio group already is several elements with a single value. */
 export type ItemKind = Exclude<ElementKind, GroupKind>;
 
-// Value families: they decide what `setValue`/`patchValue` accept and how emptiness is defined.
+// Value families: they decide what `setControlValue`/`patchControlValue` accept and how emptiness is defined.
 export type ValueKind = TextInputKind | ElementKind.Textarea | NumberKind | TimeKind | ElementKind.Color;
 export type CheckedKind = ElementKind.Checkbox;
 export type FilesKind = ElementKind.File;
