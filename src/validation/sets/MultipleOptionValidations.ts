@@ -4,7 +4,7 @@ import type { ItemKey, MessageRule, RuleConfig, ValidationContext } from "../typ
 
 /**
  * What this set validates: the selected options of a multiple select, or the items of an array field
- * that are neither empty nor disabled. It is a map so that no key is repeated. The values are `unknown`
+ * that are not empty. It is a map so that no key is repeated. The values are `unknown`
  * because they depend on the array's kind, and no rule reads them yet: each item's own control validates its value.
  */
 export type MultipleOptionValue = ReadonlyMap<ItemKey, unknown>;

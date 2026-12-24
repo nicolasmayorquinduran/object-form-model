@@ -3,6 +3,7 @@ import type { ItemKey } from "./validation/types";
 
 /** Identifies each error the library throws. Stable: safe to log, or to compare with. */
 export enum FormModelErrorCode {
+  DuplicateKey = "DuplicateKey",
   InvalidAccept = "InvalidAccept",
   InvalidLimit = "InvalidLimit",
   InvalidPattern = "InvalidPattern",
@@ -20,6 +21,19 @@ export enum FormModelErrorCode {
  */
 export abstract class FormModelError extends Error {
   abstract readonly code: FormModelErrorCode;
+}
+
+/** Two items of an array field would have the same key. */
+export class DuplicateKeyError extends FormModelError {
+  override readonly name = "DuplicateKeyError";
+  readonly code = FormModelErrorCode.DuplicateKey;
+
+  constructor(
+    readonly field: string,
+    readonly key: ItemKey,
+  ) {
+    super(`The array field "${field}" already has an item with the key "${key}".`);
+  }
 }
 
 /** An item of an `accept` rule is not a MIME type, a group such as `image/*`, or an extension with its dot. */

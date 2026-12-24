@@ -40,7 +40,7 @@ export interface ValidationContext {
   readonly disabled: boolean;
   /** Number and time kinds: the user typed something the element cannot parse ("1e"). It counts as a value, not as empty. */
   readonly badInput?: boolean;
-  /** Option kinds: values of every option, disabled ones included. Array fields: keys of every enabled item. For the built-in `type` check. */
+  /** Option kinds: values of every option, disabled ones included. Array fields: keys of every item. For the built-in `type` check. */
   readonly available?: readonly ItemKey[];
 }
 

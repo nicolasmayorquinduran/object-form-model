@@ -64,7 +64,7 @@ export interface ArrayControlData<Kind extends ItemKind> {
   readonly disabled: boolean;
 }
 
-/** Rules about the list itself. They count the items that are neither empty nor disabled. */
+/** Rules about the list itself. They count the items that are not empty, disabled ones included. */
 export type ArrayRules = Omit<MultipleOptionRules, "type">;
 
 /** A custom rule about the whole list of an array field. */

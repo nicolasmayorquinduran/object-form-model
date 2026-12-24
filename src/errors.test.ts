@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ElementKind } from "./element/types";
 import {
+  DuplicateKeyError,
   FormModelError,
   FormModelErrorCode,
   InvalidAcceptError,
@@ -16,6 +17,7 @@ import {
 
 describe("library errors", () => {
   it.each([
+    [new DuplicateKeyError("emails", "work"), DuplicateKeyError, FormModelErrorCode.DuplicateKey],
     [new InvalidAcceptError("pdf"), InvalidAcceptError, FormModelErrorCode.InvalidAccept],
     [new InvalidLimitError("31/01/2024"), InvalidLimitError, FormModelErrorCode.InvalidLimit],
     [new InvalidPatternError("[0-9"), InvalidPatternError, FormModelErrorCode.InvalidPattern],
@@ -30,6 +32,12 @@ describe("library errors", () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.code).toBe(code);
     expect(error.name).toBe(ErrorClass.name);
+  });
+
+  it("DuplicateKeyError says which field and which key", () => {
+    const error = new DuplicateKeyError("emails", "work");
+    expect(error).toMatchObject({ field: "emails", key: "work" });
+    expect(error.message).toBe('The array field "emails" already has an item with the key "work".');
   });
 
   it("InvalidAcceptError says which list is wrong", () => {

@@ -231,7 +231,7 @@ Each validation set is typed by the value it validates (`ValidationsTemplate<Rul
 interface ValidationContext {
   readonly disabled: boolean;               // a disabled field isn't validated
   readonly badInput?: boolean;              // number and time kinds: the user typed something unreadable ("1e"); counts as a value
-  readonly available?: readonly ItemKey[];  // values of all the options, or keys of the enabled items, for the built-in `type` check
+  readonly available?: readonly ItemKey[];  // values of all the options, or keys of all the items, for the built-in `type` check
 }
 ```
 
@@ -293,7 +293,7 @@ Its control is a `FormArrayControl`. It holds one `FormControl` per item, and it
 
 - **Keys** are a `string` or a `number` that identifies the item for as long as it exists. A list of checkboxes uses each option's value; in other lists the app creates them. Don't use the item's position: it changes when another item is removed.
 - **Two levels of rules.** Each item is validated by its kind's set, with `rules`. The list is validated by `MultipleOptionValidations`, with `arrayRules`. The control's `result` combines both, but its `errorsState` is only about the list: each item's errors are in its own control, in `items`.
-- **The list rules count only the items that are neither empty nor disabled.** Two checked boxes out of five count as 2, and an email input that is still empty doesn't count.
+- **The list rules count only the items that are not empty.** Two checked boxes out of five count as 2, and an email input that is still empty doesn't count. Disabled items do count, so disabling one never makes a valid list invalid.
 - `addItem(field, key, value?)` and `removeItem(field, key)` change the list. `setControlValue` replaces the whole list, order included; items that keep their key keep their state.
 - **Unmounting an element doesn't delete its item.** Only `removeItem`, `setControlValue`, `patchControlValue` and `reset` do.
 - `updateField(field, element, key)` says which item the element belongs to. An unknown key adds the item, so a list of checkboxes fills itself as its elements mount. Those items are also part of `initialControlValue`, unless `patchControlValue` or `setInitialControlValue` was called; items added with `addItem` are a change.
@@ -483,7 +483,7 @@ Limits are written as strings in the input's own HTML format (`"2024-01-31"`, `"
 
 #### `MultipleOptionValidations` — select:multiple, and the list of an array field
 
-It validates a `ReadonlyMap<ItemKey, unknown>`, so no key is repeated: the selected options, or the items that are neither empty nor disabled. The rules only look at the keys. The values are there for future rules; each item's own control validates its value.
+It validates a `ReadonlyMap<ItemKey, unknown>`, so no key is repeated: the selected options, or the items that are not empty. The rules only look at the keys. The values are there for future rules; each item's own control validates its value.
 
 | Rule | Valid when… |
 |---|---|
@@ -559,6 +559,7 @@ The library throws only for mistakes in the app or in the framework integration.
 
 | Error | Thrown when | Data |
 |---|---|---|
+| `DuplicateKeyError` | an item is added to an array field with a key that another item already has | `field`, `key` |
 | `InvalidAcceptError` | an item of an `accept` rule isn't a MIME type, a group such as `image/*`, or an extension with its dot | `accept` |
 | `InvalidLimitError` | the `min` or `max` of a time field isn't a real date or time, or is written for another kind (`"08:30"` in a date field) | `limit`, `kind` (only when it's for another kind) |
 | `InvalidPatternError` | a `pattern` rule isn't a valid regular expression | `pattern` |

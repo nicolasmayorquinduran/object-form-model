@@ -53,7 +53,7 @@ export class FormArrayControl<Kind extends ItemKind> {
    * `errorsState` and `customErrors` are about the list only; each item's errors are in its own
    * control. `result` combines the list and every item. The list is validated by
    * `MultipleOptionValidations`, which receives a map with the
-   * key and value of the items that are neither empty nor disabled.
+   * key and value of the items that are not empty, disabled ones included.
    */
   get validationState(): ValidationsState<keyof ArrayRules & string> {
     throw new Error("Not implemented");
@@ -80,7 +80,7 @@ export class FormArrayControl<Kind extends ItemKind> {
 
   // ---- State changes
 
-  /** Adds an item at the end. Without `value`, the item starts empty. Throws when the key already exists. */
+  /** Adds an item at the end. Without `value`, the item starts empty. Throws `DuplicateKeyError` when the key already exists. */
   addItem(_key: ItemKey, _value?: ControlValueFor<Kind>): this {
     throw new Error("Not implemented");
   }
