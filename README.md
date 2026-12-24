@@ -264,7 +264,9 @@ A radio group is several `<input>`s that share a `name`, like the browser's `Rad
 - Options are **matched by `value`**. An unknown value adds an option.
 - Only one option stays checked: when an option arrives checked, the others become unchecked (the browser fires no event on the radio that gets unchecked).
 - When an option unmounts, the framework calls **`removeElement(field, element)`**. If that option was checked, its value goes away with it.
-- `focusElement` goes to the checked option, or else to the first enabled one.
+- Options are read one at a time, so an option that is **already checked when it is first read** sets `initialControlValue`: loading the page isn't a change. A value set with `patchControlValue` or `setInitialControlValue` takes priority.
+- A value set before its option is read **waits for it**: reading the other options doesn't remove it. Until then the `type` rule reports it as `Invalid`, as in a select.
+- `focusElement` goes to the checked option, or else to the first enabled one. It skips a checked option that is disabled, because the browser can't focus it.
 - The group is disabled when every option is. A single disabled option can't be chosen by the user, but if it is already checked, its value stays valid.
 
 ### Array fields

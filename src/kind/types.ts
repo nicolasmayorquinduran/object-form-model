@@ -1,4 +1,4 @@
-import type { CheckedKind, ElementKind, FilesKind, GroupKind, NumberKind, OptionsKind, TimeKind } from "../element/types";
+import type { CheckedKind, ElementKind, FilesKind, NumberKind, OptionsKind, TimeKind } from "../element/types";
 import type { InputSnapshot, SelectSnapshot, SnapshotForTag } from "../element/snapshots";
 import type { ElementAdapter } from "../element/adapter";
 import type { MultipleOptionValue } from "../validation/sets/MultipleOptionValidations";
@@ -73,6 +73,6 @@ export type SnapshotFor<Kind extends ElementKind> = SnapshotForTag[TagFor<Kind>]
 export type AdapterFor<Kind extends ElementKind> = ElementAdapter<SnapshotFor<Kind>>;
 
 /** What a control holds: one adapter, or one per option for groups. */
-export type HeldFor<Kind extends ElementKind> = Kind extends GroupKind
+export type HeldFor<Kind extends ElementKind> = Kind extends ElementKind.RadioGroup
   ? readonly AdapterFor<Kind>[]
   : AdapterFor<Kind>;

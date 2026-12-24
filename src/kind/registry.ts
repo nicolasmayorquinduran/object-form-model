@@ -20,7 +20,7 @@ import { ColorControl } from "../control/kinds/ColorControl";
 import { CheckboxControl } from "../control/kinds/CheckboxControl";
 import { FileControl } from "../control/kinds/FileControl";
 import { SelectControl, SelectMultipleControl } from "../control/kinds/SelectControl";
-import { RadioGroupControl } from "../control/kinds/GroupControl";
+import { RadioGroupControl } from "../control/kinds/RadioGroupControl";
 import type { TextRules } from "../validation/sets/TextValidations";
 import type { SpecificPatternRules } from "../validation/sets/SpecificPatternValidations";
 import type { NumberRules } from "../validation/sets/NumberValidations";

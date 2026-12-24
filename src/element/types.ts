@@ -50,17 +50,14 @@ export type TimeKind = ElementKind.Date | ElementKind.Time | ElementKind.Datetim
 
 export type SelectKind = ElementKind.Select | ElementKind.SelectMultiple;
 
-/** Several `<input>` elements that share a `name` and form one field, like the browser's RadioNodeList. */
-export type GroupKind = ElementKind.RadioGroup;
-
 /** Kinds that an array field can repeat. A radio group already is several elements with a single value. */
-export type ItemKind = Exclude<ElementKind, GroupKind>;
+export type ItemKind = Exclude<ElementKind, ElementKind.RadioGroup>;
 
 // Value families: they decide what `setControlValue`/`patchControlValue` accept and how emptiness is defined.
 export type ValueKind = TextInputKind | ElementKind.Textarea | NumberKind | TimeKind | ElementKind.Color;
 export type CheckedKind = ElementKind.Checkbox;
 export type FilesKind = ElementKind.File;
-export type OptionsKind = SelectKind | GroupKind;
+export type OptionsKind = SelectKind | ElementKind.RadioGroup;
 
 /** HTML tag that a framework adapter reads. Groups are read one `<input>` at a time. */
 export type ElementTag = "input" | "textarea" | "select";

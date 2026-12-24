@@ -6,4 +6,4 @@ export * from "./ColorControl";
 export * from "./CheckboxControl";
 export * from "./FileControl";
 export * from "./SelectControl";
-export * from "./GroupControl";
+export * from "./RadioGroupControl";
