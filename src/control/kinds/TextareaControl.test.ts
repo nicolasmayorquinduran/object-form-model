@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ElementAdapter, type ElementHandle } from "../../element/adapter";
-import type { TextareaSnapshot } from "../../element/snapshots";
-import { ElementKind } from "../../element/types";
-import type { RulesFor } from "../../kind/types";
-import { ValidationResultEnum } from "../../validation/types";
-import type { ControlInit } from "../types";
-import { TextareaControl } from "./TextareaControl";
+import { ElementAdapter, type ElementHandle } from "../../element/adapter.js";
+import type { TextareaSnapshot } from "../../element/snapshots.js";
+import { ElementKind } from "../../element/types.js";
+import type { RulesFor } from "../../kind/types.js";
+import { ValidationResultEnum } from "../../validation/types.js";
+import type { ControlInit } from "../types.js";
+import { TextareaControl } from "./TextareaControl.js";
 
 // Only what a textarea adds. What every kind shares is in FormControl.test.ts, and its rules in TextValidations.test.ts.
 

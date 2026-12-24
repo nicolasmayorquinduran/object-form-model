@@ -1,6 +1,6 @@
-import { ValidationStrategy, type StrategiesFor } from "../ValidationStrategy";
-import { ValidationsTemplate } from "../ValidationsTemplate";
-import type { RuleConfig } from "../types";
+import { ValidationStrategy, type StrategiesFor } from "../ValidationStrategy.js";
+import { ValidationsTemplate } from "../ValidationsTemplate.js";
+import type { RuleConfig } from "../types.js";
 
 /** Rules for a single checkbox (a boolean toggle). */
 export interface BooleanRules {
@@ -9,8 +9,8 @@ export interface BooleanRules {
 
 export class BooleanRequired extends ValidationStrategy<boolean, boolean> {
   readonly errorType = "valueMissing" as const;
-  isValid(_value: boolean): boolean {
-    throw new Error("Not implemented");
+  isValid(value: boolean): boolean {
+    return !this.parameter || value;
   }
 }
 
@@ -20,7 +20,7 @@ export class BooleanValidations extends ValidationsTemplate<BooleanRules, boolea
   };
 
   /** Empty when the value is `false`. */
-  protected isEmpty(_value: boolean): boolean {
-    throw new Error("Not implemented");
+  protected isEmpty(value: boolean): boolean {
+    return !value;
   }
 }

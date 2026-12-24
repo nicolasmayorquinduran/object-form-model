@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { ElementAdapter, type ElementHandle } from "../../element/adapter";
-import type { InputSnapshot } from "../../element/snapshots";
-import { ElementKind } from "../../element/types";
-import { KindMismatchError } from "../../errors";
-import type { RulesFor } from "../../kind/types";
-import { ValidationResultEnum } from "../../validation/types";
-import type { ControlInit, CustomRule } from "../types";
-import { EmailControl, TextControl, UrlControl } from "./TextControl";
+import { ElementAdapter, type ElementHandle } from "../../element/adapter.js";
+import type { InputSnapshot } from "../../element/snapshots.js";
+import { ElementKind } from "../../element/types.js";
+import { KindMismatchError } from "../../errors.js";
+import type { RulesFor } from "../../kind/types.js";
+import { ValidationResultEnum } from "../../validation/types.js";
+import type { ControlInit, CustomRule } from "../types.js";
+import { EmailControl, TextControl, UrlControl } from "./TextControl.js";
 
 // Only what each text kind adds. FormControl.test.ts already uses a text input for everything else, and the rules
 // are in TextValidations.test.ts and SpecificPatternValidations.test.ts.

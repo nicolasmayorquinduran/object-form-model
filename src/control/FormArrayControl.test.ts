@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { ElementAdapter, type ElementHandle } from "../element/adapter";
-import type { InputSnapshot } from "../element/snapshots";
-import { ElementKind } from "../element/types";
-import { DuplicateKeyError, KindMismatchError } from "../errors";
-import { ValidationResultEnum } from "../validation/types";
-import { FormArrayControl } from "./FormArrayControl";
-import type { ArrayControlInit, ArrayCustomRule } from "./types";
+import { ElementAdapter, type ElementHandle } from "../element/adapter.js";
+import type { InputSnapshot } from "../element/snapshots.js";
+import { ElementKind } from "../element/types.js";
+import { DuplicateKeyError, KindMismatchError } from "../errors.js";
+import { ValidationResultEnum } from "../validation/types.js";
+import { FormArrayControl } from "./FormArrayControl.js";
+import type { ArrayControlInit, ArrayCustomRule } from "./types.js";
 
 // What an array field adds: a list of items, each with its own control. What one control does is in FormControl.test.ts
 // and in the tests of each kind.

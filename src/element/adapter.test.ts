@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { ElementAdapter, type ElementHandle } from "./adapter";
-import type { InputSnapshot, SelectSnapshot } from "./snapshots";
+import { ElementAdapter, type ElementHandle } from "./adapter.js";
+import type { InputSnapshot, SelectSnapshot } from "./snapshots.js";
 
 const inputSnapshot = (changes: Partial<InputSnapshot> = {}): InputSnapshot => ({
   disabled: false,

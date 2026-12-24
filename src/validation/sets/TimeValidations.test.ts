@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { InvalidLimitError, InvalidStepError } from "../../errors";
-import { ValidationResultEnum, type ValidationContext } from "../types";
-import { TimeValidations, type TimeRules } from "./TimeValidations";
+import { InvalidLimitError, InvalidStepError } from "../../errors.js";
+import { ValidationResultEnum, type ValidationContext } from "../types.js";
+import { TimeValidations, type TimeRules } from "./TimeValidations.js";
 
 const { Valid, Invalid, NotApplicable } = ValidationResultEnum;
 

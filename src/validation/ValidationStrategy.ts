@@ -1,4 +1,4 @@
-import type { MessageRule, RuleConfig, ValidationContext, ValidationType } from "./types";
+import type { MessageRule, RuleConfig, ValidationContext, ValidationType } from "./types.js";
 
 /**
  * A configured rule such as `minLength`. Runs only when it is configured. `Value` is what its

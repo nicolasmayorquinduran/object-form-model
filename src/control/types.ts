@@ -1,7 +1,7 @@
-import type { ElementKind, ItemKind } from "../element/types";
-import type { ItemKey, ValidationResultEnum } from "../validation/types";
-import type { MultipleOptionRules } from "../validation/sets/MultipleOptionValidations";
-import type { ControlData, ControlValueFor, RulesFor } from "../kind/types";
+import type { ElementKind, ItemKind } from "../element/types.js";
+import type { ItemKey, ValidationResultEnum } from "../validation/types.js";
+import type { MultipleOptionRules } from "../validation/sets/MultipleOptionValidations.js";
+import type { ControlData, ControlValueFor, RulesFor } from "../kind/types.js";
 
 /**
  * A custom rule about the field's own data. It runs even when the field is empty, and it is
@@ -27,6 +27,8 @@ export interface ControlInit<Kind extends ElementKind> {
 export interface ControlState<Kind extends ElementKind> {
   /** Set by `patchControlValue` or `setInitialControlValue`; otherwise the value of the element the control was created with. */
   readonly initialControlValue: ControlValueFor<Kind> | undefined;
+  /** The current value of a select or a radio group, when none of its options has it. */
+  readonly missingValue: ControlValueFor<Kind> | undefined;
   readonly isTouched: boolean;
   readonly isFocused: boolean;
 }

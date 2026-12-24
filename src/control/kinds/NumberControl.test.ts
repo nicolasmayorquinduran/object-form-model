@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { ElementAdapter, type ElementHandle } from "../../element/adapter";
-import type { InputSnapshot } from "../../element/snapshots";
-import { ElementKind } from "../../element/types";
-import { KindMismatchError } from "../../errors";
-import type { RulesFor } from "../../kind/types";
-import { ValidationResultEnum } from "../../validation/types";
-import type { ControlInit, CustomRule } from "../types";
-import { NumberControl } from "./NumberControl";
+import { ElementAdapter, type ElementHandle } from "../../element/adapter.js";
+import type { InputSnapshot } from "../../element/snapshots.js";
+import { ElementKind } from "../../element/types.js";
+import { KindMismatchError } from "../../errors.js";
+import type { RulesFor } from "../../kind/types.js";
+import { ValidationResultEnum } from "../../validation/types.js";
+import type { ControlInit, CustomRule } from "../types.js";
+import { NumberControl } from "./NumberControl.js";
 
 // Only what a number adds. What every kind shares is in FormControl.test.ts, and each rule in NumberValidations.test.ts.
 

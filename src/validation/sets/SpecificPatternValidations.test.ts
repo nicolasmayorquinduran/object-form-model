@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { InvalidPatternError } from "../../errors";
-import { ValidationResultEnum, type ValidationContext } from "../types";
-import { ColorValidations, EmailValidations, UrlValidations } from "./SpecificPatternValidations";
+import { InvalidPatternError } from "../../errors.js";
+import { ValidationResultEnum, type ValidationContext } from "../types.js";
+import { ColorValidations, EmailValidations, UrlValidations } from "./SpecificPatternValidations.js";
 
 const { Valid, Invalid, NotApplicable } = ValidationResultEnum;
 

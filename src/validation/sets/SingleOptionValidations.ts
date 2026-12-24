@@ -1,6 +1,6 @@
-import { BuiltInValidationStrategy, ValidationStrategy, type StrategiesFor } from "../ValidationStrategy";
-import { ValidationsTemplate } from "../ValidationsTemplate";
-import type { MessageRule, RuleConfig, ValidationContext } from "../types";
+import { BuiltInValidationStrategy, ValidationStrategy, type StrategiesFor } from "../ValidationStrategy.js";
+import { ValidationsTemplate } from "../ValidationsTemplate.js";
+import type { MessageRule, RuleConfig, ValidationContext } from "../types.js";
 
 /** Rules for a single select and a radio group. */
 export interface SingleOptionRules {

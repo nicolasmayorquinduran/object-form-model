@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { ElementAdapter, type ElementHandle } from "../element/adapter";
-import type { InputSnapshot } from "../element/snapshots";
-import { ElementKind } from "../element/types";
-import { KindMismatchError } from "../errors";
-import type { RulesFor } from "../kind/types";
-import { ValidationResultEnum } from "../validation/types";
-import { TextControl } from "./kinds/TextControl";
-import type { ControlInit, CustomRule } from "./types";
+import { ElementAdapter, type ElementHandle } from "../element/adapter.js";
+import type { InputSnapshot } from "../element/snapshots.js";
+import { ElementKind } from "../element/types.js";
+import { KindMismatchError } from "../errors.js";
+import type { RulesFor } from "../kind/types.js";
+import { ValidationResultEnum } from "../validation/types.js";
+import { TextControl } from "./kinds/TextControl.js";
+import type { ControlInit, CustomRule } from "./types.js";
 
 // What every kind shares, specified with a text control. What each kind adds has its own tests.
 
@@ -438,6 +438,13 @@ describe("FormControl", () => {
       );
       control.focusElement();
       expect(control.isFocused).toBe(false);
+    });
+
+    it("returns false when the element is disabled, because the browser cannot focus it", () => {
+      const focus = vi.fn<ElementHandle["focus"]>();
+      const element = new ElementAdapter({ ...emptySnapshot, disabled: true }, { ...handle, focus });
+      expect(new TextControl(noElement, noRules, init).update(element).focusElement()).toBe(false);
+      expect(focus).not.toHaveBeenCalled();
     });
 
     it("returns false when no element was given yet", () => {

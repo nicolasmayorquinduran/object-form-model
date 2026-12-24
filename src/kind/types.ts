@@ -1,8 +1,8 @@
-import type { CheckedKind, ElementKind, FilesKind, NumberKind, OptionsKind, TimeKind } from "../element/types";
-import type { InputSnapshot, SelectSnapshot, SnapshotForTag } from "../element/snapshots";
-import type { ElementAdapter } from "../element/adapter";
-import type { MultipleOptionValue } from "../validation/sets/MultipleOptionValidations";
-import type { kinds } from "./registry";
+import type { CheckedKind, ElementKind, FilesKind, NumberKind, OptionsKind, TimeKind } from "../element/types.js";
+import type { InputSnapshot, SelectSnapshot, SnapshotForTag } from "../element/snapshots.js";
+import type { ElementAdapter } from "../element/adapter.js";
+import type { MultipleOptionValue } from "../validation/sets/MultipleOptionValidations.js";
+import type { kinds } from "./registry.js";
 
 /**
  * What one kind accepts in a field config (`rules`) and the plain value its control holds

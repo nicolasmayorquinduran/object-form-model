@@ -1,6 +1,6 @@
-import { BuiltInValidationStrategy, ValidationStrategy, type StrategiesFor } from "../ValidationStrategy";
-import { ValidationsTemplate } from "../ValidationsTemplate";
-import type { ItemKey, MessageRule, RuleConfig, ValidationContext } from "../types";
+import { BuiltInValidationStrategy, ValidationStrategy, type StrategiesFor } from "../ValidationStrategy.js";
+import { ValidationsTemplate } from "../ValidationsTemplate.js";
+import type { ItemKey, MessageRule, RuleConfig, ValidationContext } from "../types.js";
 
 /**
  * What this set validates: the selected options of a multiple select, or the items of an array field

@@ -314,13 +314,13 @@ The immutable state of one field. It doesn't know about `Payload`.
 | `controlValue`, `initialControlValue`, `hasChanged` | see [Values](#values) |
 | `data` | what custom rules and `toPayload` receive: see [Values](#values) |
 | `isTouched`, `isFocused`, `isDisabled` | interaction state, plus `disabled` from the snapshot |
-| `attributes` | `{ name, type, multiple, required, minLength, … }` as plain data, for framework hooks to spread |
+| `attributes` | `{ name, type, multiple, required, minLength, … }` as plain data, for framework hooks to spread. Only the attributes that the element has in HTML: a textarea has no `pattern`, a color input has none of the text rules. The control still validates them |
 | `update(adapter)` | takes a new snapshot |
 | `removeElement(adapter?)` | the element unmounted: a radio group drops that option, other kinds keep their value |
 | `setControlValue(value)` / `setInitialControlValue(value)` / `patchControlValue(value)` / `reset()` | see [Values](#values) |
 | `markFocused()` / `markBlurred()` / `markTouched()` | interaction state changes (`markBlurred` also touches the field) |
 | `setRules(rules)` / `setCustomRule(rule)` | add or replace rules, usually from a [subscription](#subscriptions) |
-| `focusElement(options?)` | command; returns `false` when there is no element to focus |
+| `focusElement(options?)` | command; returns `false` when there is no element to focus, or it is disabled |
 
 ### `TypedForm`
 
@@ -622,6 +622,7 @@ The integration is responsible for:
 
 ```
 src/
+  equality.ts            # Comparing values by content
   errors.ts              # FormModelError, its subclasses and FormModelErrorCode
   validation/            # Pure validation logic, no DOM
     types.ts             # ValidationResultEnum, RuleConfig, MessageRule, ValidationContext, ErrorState, …
@@ -634,6 +635,7 @@ src/
     adapter.ts           # ElementAdapter, ElementHandle, FrameworkAdapters
   kind/                  # Kind → tag, control and validation set
     types.ts             # RulesFor, ControlValueFor, TagFor, … derived from kinds
+    createControl.ts     # The empty control of any kind
     registry.ts          # kinds: the single list of kinds, checked by kindRegistry
   control/               # Single-field immutable state
     types.ts
@@ -642,6 +644,8 @@ src/
     kinds/               # One FormControl subclass per kind family
   form/                  # Form aggregate
     types.ts             # FieldConfig, CustomRule, TypedFormConfig, …
+    state.ts             # The controls of a form and its subscriptions
+    reasons.ts           # Why a field has no payload
     TypedForm.ts         # TypedForm, createTypedForm
 ```
 

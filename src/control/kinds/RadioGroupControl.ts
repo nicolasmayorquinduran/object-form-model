@@ -1,8 +1,9 @@
-import { FormControl } from "../FormControl";
-import type { ElementKind } from "../../element/types";
-import type { AdapterFor, ControlValueFor, ElementStateFor } from "../../kind/types";
-import type { ValidationContext } from "../../validation/types";
-import { SingleOptionValidations } from "../../validation/sets/SingleOptionValidations";
+import { FormControl } from "../FormControl.js";
+import { deepEqual } from "../../equality.js";
+import type { ElementKind } from "../../element/types.js";
+import type { AdapterFor, ControlValueFor, ElementStateFor } from "../../kind/types.js";
+import type { ValidationContext } from "../../validation/types.js";
+import { SingleOptionValidations } from "../../validation/sets/SingleOptionValidations.js";
 
 /**
  * Control for a radio group: several `<input type="radio">` that share a `name`. Holds one adapter per option,
@@ -13,11 +14,12 @@ import { SingleOptionValidations } from "../../validation/sets/SingleOptionValid
  */
 export class RadioGroupControl extends FormControl<ElementKind.RadioGroup> {
   get controlValue(): ControlValueFor<ElementKind.RadioGroup> {
-    return this.held.filter((o) => o.snapshot.checked).map((o) => o.snapshot.value)[0] ?? "";
+    return this.state.missingValue ?? this.held.find((o) => o.snapshot.checked)?.snapshot.value ?? "";
   }
 
   setControlValue(value: ControlValueFor<ElementKind.RadioGroup>): this {
-    return this.withHeld(this.held.map((o) => o.with({ checked: o.snapshot.value === value })));
+    const isMissing = value !== "" && !this.held.some((o) => o.snapshot.value === value);
+    return this.withHeld(this.held.map((o) => o.with({ checked: o.snapshot.value === value })), isMissing ? value : undefined);
   }
 
   get validators() {
@@ -33,6 +35,10 @@ export class RadioGroupControl extends FormControl<ElementKind.RadioGroup> {
     };
   }
 
+  protected get attributeNames() {
+    return ["required"] as const;
+  }
+
   protected get context(): ValidationContext {
     return {
       disabled: this.held.length > 0 && this.held.every((o) => o.snapshot.disabled),
@@ -40,7 +46,38 @@ export class RadioGroupControl extends FormControl<ElementKind.RadioGroup> {
     };
   }
 
-  override update(_adapter: AdapterFor<ElementKind.RadioGroup>): this {
-    throw new Error("Not implemented");
+  /** More options can still arrive, and one of them already checked: only a value that was set is decided. */
+  protected override get isInitialValueSet(): boolean {
+    return this.state.initialControlValue !== undefined;
+  }
+
+  override update(adapter: AdapterFor<ElementKind.RadioGroup>): this {
+    this.checkKind(adapter);
+    const { value, checked } = adapter.snapshot;
+    const current = this.held.find((o) => o.snapshot.value === value);
+    // A value that waits for its option leaves when that option is read, or when another one is checked.
+    const keepsMissingValue = !checked && this.state.missingValue !== value;
+    const missingValue = keepsMissingValue ? this.state.missingValue : undefined;
+    const isSame = current?.hasElement === true && deepEqual(current.snapshot, adapter.snapshot);
+    if (isSame && missingValue === this.state.missingValue) return this;
+
+    const others = checked ? this.held.map((o) => (o.snapshot.checked ? o.with({ checked: false }) : o)) : this.held;
+    const held = current ? others.map((o) => (o.snapshot.value === value ? adapter : o)) : [...others, adapter];
+    // Reading a new option is part of loading, so it doesn't settle the initial value.
+    const initial = current ? { initialControlValue: this.initialControlValue } : {};
+    return this.copy({ held, state: { ...initial, missingValue } });
+  }
+
+  /** The option to remove is the one with the element's `value`. */
+  override removeElement(adapter?: AdapterFor<ElementKind.RadioGroup>): this {
+    const held = this.held.filter((o) => o.snapshot.value !== adapter?.snapshot.value);
+    if (held.length === this.held.length) return this;
+    return this.copy({ held, state: { initialControlValue: this.initialControlValue } });
+  }
+
+  override focusElement(options?: FocusOptions): boolean {
+    const enabled = this.held.filter((o) => !o.snapshot.disabled);
+    const target = enabled.find((o) => o.snapshot.checked) ?? enabled[0];
+    return target?.focus(options) ?? false;
   }
 }

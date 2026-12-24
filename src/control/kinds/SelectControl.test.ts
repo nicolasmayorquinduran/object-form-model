@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { ElementAdapter, type ElementHandle } from "../../element/adapter";
-import type { OptionSnapshot, SelectSnapshot } from "../../element/snapshots";
-import { ElementKind } from "../../element/types";
-import { KindMismatchError } from "../../errors";
-import type { RulesFor } from "../../kind/types";
-import { ValidationResultEnum } from "../../validation/types";
-import type { ControlInit, CustomRule } from "../types";
-import { SelectControl, SelectMultipleControl } from "./SelectControl";
+import { ElementAdapter, type ElementHandle } from "../../element/adapter.js";
+import type { OptionSnapshot, SelectSnapshot } from "../../element/snapshots.js";
+import { ElementKind } from "../../element/types.js";
+import { KindMismatchError } from "../../errors.js";
+import type { RulesFor } from "../../kind/types.js";
+import { ValidationResultEnum } from "../../validation/types.js";
+import type { ControlInit, CustomRule } from "../types.js";
+import { SelectControl, SelectMultipleControl } from "./SelectControl.js";
 
 // Only what a select adds. What every kind shares is in FormControl.test.ts, and the rules in
 // SingleOptionValidations.test.ts and MultipleOptionValidations.test.ts.

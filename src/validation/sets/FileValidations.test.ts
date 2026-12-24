@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { InvalidAcceptError, InvalidPatternError } from "../../errors";
-import { ValidationResultEnum, type ValidationContext } from "../types";
-import { FileValidations, type FileRules } from "./FileValidations";
+import { InvalidAcceptError, InvalidPatternError } from "../../errors.js";
+import { ValidationResultEnum, type ValidationContext } from "../types.js";
+import { FileValidations, type FileRules } from "./FileValidations.js";
 
 const { Valid, Invalid, NotApplicable } = ValidationResultEnum;
 

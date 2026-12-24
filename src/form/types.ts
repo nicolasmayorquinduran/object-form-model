@@ -1,10 +1,10 @@
-import type { ElementKind, ItemKind } from "../element/types";
-import type { ElementsByTag, FrameworkAdapters } from "../element/adapter";
-import type { FormArrayControl } from "../control/FormArrayControl";
-import type { FormControl } from "../control/FormControl";
-import type { ArrayControlData, ArrayCustomRule, ArrayItem, ArrayRules, CustomRule } from "../control/types";
-import type { ItemKey } from "../validation/types";
-import type { ControlData, ControlValueFor, RulesFor, TagFor } from "../kind/types";
+import type { ElementKind, ItemKind } from "../element/types.js";
+import type { ElementsByTag, FrameworkAdapters } from "../element/adapter.js";
+import type { FormArrayControl } from "../control/FormArrayControl.js";
+import type { FormControl } from "../control/FormControl.js";
+import type { ArrayControlData, ArrayCustomRule, ArrayItem, ArrayRules, CustomRule } from "../control/types.js";
+import type { ItemKey } from "../validation/types.js";
+import type { ControlData, ControlValueFor, RulesFor, TagFor } from "../kind/types.js";
 
 /** What decides the type of a field's value: its kind, and whether it is an array. */
 export interface FieldShape {

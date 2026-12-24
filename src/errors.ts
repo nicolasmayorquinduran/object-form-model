@@ -1,5 +1,5 @@
-import { ElementKind, type TimeKind } from "./element/types";
-import type { ItemKey } from "./validation/types";
+import { ElementKind, type TimeKind } from "./element/types.js";
+import type { ItemKey } from "./validation/types.js";
 
 /** Identifies each error the library throws. Stable: safe to log, or to compare with. */
 export enum FormModelErrorCode {

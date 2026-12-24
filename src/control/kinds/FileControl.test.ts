@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ElementAdapter, type ElementHandle } from "../../element/adapter";
-import type { InputSnapshot } from "../../element/snapshots";
-import { ElementKind } from "../../element/types";
-import { KindMismatchError } from "../../errors";
-import type { RulesFor } from "../../kind/types";
-import { ValidationResultEnum } from "../../validation/types";
-import type { ControlInit, CustomRule } from "../types";
-import { FileControl } from "./FileControl";
+import { ElementAdapter, type ElementHandle } from "../../element/adapter.js";
+import type { InputSnapshot } from "../../element/snapshots.js";
+import { ElementKind } from "../../element/types.js";
+import { KindMismatchError } from "../../errors.js";
+import type { RulesFor } from "../../kind/types.js";
+import { ValidationResultEnum } from "../../validation/types.js";
+import type { ControlInit, CustomRule } from "../types.js";
+import { FileControl } from "./FileControl.js";
 
 // Only what a file input adds. What every kind shares is in FormControl.test.ts, and its rules in FileValidations.test.ts.
 // Files are compared with `toEqual` or `toBe`: for `toMatchObject`, two different files are equal.

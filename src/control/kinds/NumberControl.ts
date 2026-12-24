@@ -1,9 +1,9 @@
-import { FormControl } from "../FormControl";
-import type { NumberKind } from "../../element/types";
-import type { ControlValueFor, ElementStateFor, HeldFor, RulesFor, ValidatedValueFor } from "../../kind/types";
-import type { ValidationContext } from "../../validation/types";
-import type { ValidationsTemplate } from "../../validation/ValidationsTemplate";
-import { NumberValidations } from "../../validation/sets/NumberValidations";
+import { FormControl } from "../FormControl.js";
+import type { NumberKind } from "../../element/types.js";
+import type { ControlValueFor, ElementStateFor, HeldFor, RulesFor, ValidatedValueFor } from "../../kind/types.js";
+import type { ValidationContext } from "../../validation/types.js";
+import type { ValidationsTemplate } from "../../validation/ValidationsTemplate.js";
+import { NumberValidations } from "../../validation/sets/NumberValidations.js";
 
 /**
  * Control for number and range. Its `controlValue` is the snapshot's `value` parsed as a number (`NaN` when
@@ -27,6 +27,14 @@ export class NumberControl<K extends NumberKind> extends FormControl<K> {
   protected get elementState(): ElementStateFor<K> {
     const { value, badInput, disabled } = this.held.snapshot;
     return { value, badInput, disabled } as ElementStateFor<K>;
+  }
+
+  protected get attributeNames() {
+    return ["required", "min", "max", "step"] as const;
+  }
+
+  protected override get isUnreadable(): boolean {
+    return this.held.snapshot.badInput;
   }
 
   protected get context(): ValidationContext {

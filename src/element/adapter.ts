@@ -1,4 +1,4 @@
-import type { ElementSnapshot, InputSnapshot, SelectSnapshot, TextareaSnapshot } from "./snapshots";
+import type { ElementSnapshot, InputSnapshot, SelectSnapshot, TextareaSnapshot } from "./snapshots.js";
 
 /**
  * Framework features that the form keeps through an adapter. The framework implements it
@@ -16,25 +16,50 @@ export interface ElementHandle {
  * the first render).
  */
 export class ElementAdapter<Snapshot extends ElementSnapshot> {
+  /** A frozen copy: changing the object it was created from does nothing. */
+  readonly snapshot: Snapshot;
+
   constructor(
-    readonly snapshot: Snapshot,
+    snapshot: Snapshot,
     private readonly handle?: ElementHandle,
-  ) {}
+  ) {
+    this.snapshot = freezeCopy(snapshot);
+  }
+
+  /** Whether it reaches a live element. */
+  get hasElement(): boolean {
+    return this.handle !== undefined;
+  }
 
   /** A new adapter with `changes` applied to its snapshot. It keeps the same handle. */
   with(changes: Partial<Snapshot>): ElementAdapter<Snapshot> {
     return new ElementAdapter({ ...this.snapshot, ...changes }, this.handle);
   }
 
+  /** The same snapshot, without the handle: its element was unmounted. */
+  withoutElement(): ElementAdapter<Snapshot> {
+    return new ElementAdapter(this.snapshot);
+  }
+
   /** Command: delegates to the handle. Without one it does nothing and returns `false`. */
-  focus(_options?: FocusOptions): boolean {
-    throw new Error("Not implemented");
+  focus(options?: FocusOptions): boolean {
+    this.handle?.focus(options);
+    return this.hasElement;
   }
 
   /** Command: delegates to the handle. Does nothing without one. */
   blur(): void {
-    throw new Error("Not implemented");
+    this.handle?.blur();
   }
+}
+
+/** Copies the snapshot, its lists and its options. Files are kept: they can't change. */
+function freezeCopy<Snapshot extends ElementSnapshot>(snapshot: Snapshot): Snapshot {
+  const lists = {
+    ...("files" in snapshot && { files: Object.freeze([...snapshot.files]) }),
+    ...("options" in snapshot && { options: Object.freeze(snapshot.options.map((option) => Object.freeze({ ...option }))) }),
+  };
+  return Object.freeze({ ...snapshot, ...lists } as Snapshot);
 }
 
 export type InputAdapter = ElementAdapter<InputSnapshot>;

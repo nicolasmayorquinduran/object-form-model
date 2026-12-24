@@ -1,8 +1,8 @@
-import { FormControl } from "../FormControl";
-import type { ElementKind } from "../../element/types";
-import type { ControlValueFor, ElementStateFor } from "../../kind/types";
-import type { ValidationContext } from "../../validation/types";
-import { BooleanValidations } from "../../validation/sets/BooleanValidations";
+import { FormControl } from "../FormControl.js";
+import type { ElementKind } from "../../element/types.js";
+import type { ControlValueFor, ElementStateFor } from "../../kind/types.js";
+import type { ValidationContext } from "../../validation/types.js";
+import { BooleanValidations } from "../../validation/sets/BooleanValidations.js";
 
 /**
  * Control for a single checkbox (a boolean toggle). Its `controlValue` is the
@@ -24,6 +24,10 @@ export class CheckboxControl extends FormControl<ElementKind.Checkbox> {
   protected get elementState(): ElementStateFor<ElementKind.Checkbox> {
     const { checked, value, disabled } = this.held.snapshot;
     return { checked, value, disabled };
+  }
+
+  protected get attributeNames() {
+    return ["required"] as const;
   }
 
   protected get context(): ValidationContext {

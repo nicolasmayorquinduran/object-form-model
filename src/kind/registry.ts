@@ -1,6 +1,6 @@
-import { ElementKind } from "../element/types";
-import type { FormControl } from "../control/FormControl";
-import type { ControlInit, ControlState } from "../control/types";
+import { ElementKind } from "../element/types.js";
+import type { FormControl } from "../control/FormControl.js";
+import type { ControlInit, ControlState } from "../control/types.js";
 import type {
   BooleanConfig,
   FilesConfig,
@@ -11,24 +11,24 @@ import type {
   RulesFor,
   TagFor,
   TextConfig,
-} from "./types";
-import { EmailControl, TextControl, UrlControl } from "../control/kinds/TextControl";
-import { TextareaControl } from "../control/kinds/TextareaControl";
-import { NumberControl } from "../control/kinds/NumberControl";
-import { TimeControl } from "../control/kinds/TimeControl";
-import { ColorControl } from "../control/kinds/ColorControl";
-import { CheckboxControl } from "../control/kinds/CheckboxControl";
-import { FileControl } from "../control/kinds/FileControl";
-import { SelectControl, SelectMultipleControl } from "../control/kinds/SelectControl";
-import { RadioGroupControl } from "../control/kinds/RadioGroupControl";
-import type { TextRules } from "../validation/sets/TextValidations";
-import type { SpecificPatternRules } from "../validation/sets/SpecificPatternValidations";
-import type { NumberRules } from "../validation/sets/NumberValidations";
-import type { TimeRules } from "../validation/sets/TimeValidations";
-import type { BooleanRules } from "../validation/sets/BooleanValidations";
-import type { FileRules } from "../validation/sets/FileValidations";
-import type { SingleOptionRules } from "../validation/sets/SingleOptionValidations";
-import type { MultipleOptionRules } from "../validation/sets/MultipleOptionValidations";
+} from "./types.js";
+import { EmailControl, TextControl, UrlControl } from "../control/kinds/TextControl.js";
+import { TextareaControl } from "../control/kinds/TextareaControl.js";
+import { NumberControl } from "../control/kinds/NumberControl.js";
+import { TimeControl } from "../control/kinds/TimeControl.js";
+import { ColorControl } from "../control/kinds/ColorControl.js";
+import { CheckboxControl } from "../control/kinds/CheckboxControl.js";
+import { FileControl } from "../control/kinds/FileControl.js";
+import { SelectControl, SelectMultipleControl } from "../control/kinds/SelectControl.js";
+import { RadioGroupControl } from "../control/kinds/RadioGroupControl.js";
+import type { TextRules } from "../validation/sets/TextValidations.js";
+import type { SpecificPatternRules } from "../validation/sets/SpecificPatternValidations.js";
+import type { NumberRules } from "../validation/sets/NumberValidations.js";
+import type { TimeRules } from "../validation/sets/TimeValidations.js";
+import type { BooleanRules } from "../validation/sets/BooleanValidations.js";
+import type { FileRules } from "../validation/sets/FileValidations.js";
+import type { SingleOptionRules } from "../validation/sets/SingleOptionValidations.js";
+import type { MultipleOptionRules } from "../validation/sets/MultipleOptionValidations.js";
 
 /**
  * The single list of kinds: the tag its elements are read from, its control (which creates its

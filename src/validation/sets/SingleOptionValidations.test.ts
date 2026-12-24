@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ValidationResultEnum, type ValidationContext } from "../types";
-import { SingleOptionValidations, type SingleOptionRules } from "./SingleOptionValidations";
+import { ValidationResultEnum, type ValidationContext } from "../types.js";
+import { SingleOptionValidations, type SingleOptionRules } from "./SingleOptionValidations.js";
 
 const { Valid, Invalid, NotApplicable } = ValidationResultEnum;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ValidationResultEnum, type ValidationContext } from "../types";
-import { BooleanValidations, type BooleanRules } from "./BooleanValidations";
+import { ValidationResultEnum, type ValidationContext } from "../types.js";
+import { BooleanValidations, type BooleanRules } from "./BooleanValidations.js";
 
 const { Valid, Invalid, NotApplicable } = ValidationResultEnum;
 

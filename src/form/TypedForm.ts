@@ -1,7 +1,14 @@
-import type { ElementKind } from "../element/types";
-import type { ElementsByTag, FrameworkAdapters } from "../element/adapter";
-import type { PayloadError } from "../errors";
-import type { ItemKey, ValidationResultEnum } from "../validation/types";
+import type { FormControl } from "../control/FormControl.js";
+import type { ElementKind, ElementTag, ItemKind } from "../element/types.js";
+import type { ElementAdapter, ElementsByTag, FrameworkAdapters } from "../element/adapter.js";
+import type { ElementSnapshot } from "../element/snapshots.js";
+import { PayloadError, ToPayloadError, type PayloadErrorReason } from "../errors.js";
+import { kinds } from "../kind/registry.js";
+import type { ControlValueFor } from "../kind/types.js";
+import { ValidationResultEnum, type ItemKey } from "../validation/types.js";
+import { combineResults } from "../validation/ValidationsTemplate.js";
+import { reasonsOf } from "./reasons.js";
+import { createState, isArrayControl, settle, type AnyArrayControl, type AnyControl, type FormState } from "./state.js";
 import type {
   ArrayFieldOf,
   ControlsOf,
@@ -17,7 +24,7 @@ import type {
   ShapesOf,
   Subscriptions,
   TypedFormConfig,
-} from "./types";
+} from "./types.js";
 
 /**
  * Immutable aggregate of every field's control. Knows nothing about the DOM or any framework.
@@ -34,28 +41,33 @@ import type {
  * Create it with `createTypedForm`, which infers `Elements` and `Shapes`.
  */
 export class TypedForm<Payload, Elements extends ElementsByTag, Shapes extends FieldShapes<Payload>> {
+  private readonly state: FormState;
+
+  /** `state` is only given when a form copies itself. */
   constructor(
     private readonly config: TypedFormConfig<Payload, Elements, Shapes>,
-    private readonly controlsState?: ControlsOf<Payload, Shapes>,
-  ) {}
+    state?: FormState,
+  ) {
+    this.state = state ?? createState(config);
+  }
 
   // ---- Derived state
 
   /** Every field combined: `Invalid > Valid > NotApplicable`. */
   get result(): ValidationResultEnum {
-    throw new Error("Not implemented");
+    return combineResults(this.allControls.map((control) => control.validationState.result));
   }
 
   get isTouched(): boolean {
-    throw new Error("Not implemented");
+    return this.allControls.some((control) => control.isTouched);
   }
 
   get hasChanged(): boolean {
-    throw new Error("Not implemented");
+    return this.allControls.some((control) => control.hasChanged);
   }
 
   get controls(): ControlsOf<Payload, Shapes> {
-    throw new Error("Not implemented");
+    return this.state.controls as unknown as ControlsOf<Payload, Shapes>;
   }
 
   /**
@@ -63,23 +75,26 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Shapes extends F
    * created: the rules that fail, such as `required`, and the values that `toPayload` could not convert.
    */
   getPayload(): Payload | PayloadError {
-    throw new Error("Not implemented");
+    const conversions = this.names.map((name) => [name, this.convert(name)] as const);
+    const reasons = conversions.flatMap(([, conversion]) => conversion.reasons);
+    if (reasons.length > 0) return new PayloadError(reasons);
+    return Object.fromEntries(conversions.map(([name, { value }]) => [name, value])) as Payload;
   }
 
   /** Always an object: fields that are invalid, or that `toPayload` could not convert, are `undefined`. */
   getPartialPayload(): PartialPayload<Payload> {
-    throw new Error("Not implemented");
+    return Object.fromEntries(this.names.map((name) => [name, this.convert(name).value])) as PartialPayload<Payload>;
   }
 
   // ---- State changes
 
   /** Adapts the element with the reader for its kind's tag, then updates that field's control. */
   updateField<K extends keyof Payload>(
-    _field: K,
-    _element: ElementFor<Payload, Elements, Shapes, K>,
-    ..._key: ItemKeyArg<Shapes[K]>
+    field: K,
+    element: ElementFor<Payload, Elements, Shapes, K>,
+    ...key: ItemKeyArg<Shapes[K]>
   ): this {
-    throw new Error("Not implemented");
+    return this.changeField(field, (control) => control.update(...key, this.read(field, element)));
   }
 
   /**
@@ -87,65 +102,68 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Shapes extends F
    * know which option left; for other fields it is optional.
    */
   removeElement<K extends keyof Payload>(
-    _field: K,
-    ..._target: RemovedElementArg<Shapes[K], ElementFor<Payload, Elements, Shapes, K>>
+    field: K,
+    ...[target]: RemovedElementArg<Shapes[K], ElementFor<Payload, Elements, Shapes, K>>
   ): this {
-    throw new Error("Not implemented");
+    const isElement = target !== undefined && !isArrayControl(this.controlOf(field));
+    return this.changeField(field, (control) => control.removeElement(isElement ? this.read(field, target) : target));
   }
 
   /** Adds an item at the end of an array field. Without `value`, the item starts empty. */
   addItem<K extends ArrayFieldOf<Payload, Shapes>>(
-    _field: K,
-    _key: ItemKey,
-    _value?: FieldValueOf<Shapes[K]> extends readonly { readonly controlValue: infer Value }[] ? Value : never,
+    field: K,
+    key: ItemKey,
+    value?: FieldValueOf<Shapes[K]> extends readonly { readonly controlValue: infer Value }[] ? Value : never,
   ): this {
-    throw new Error("Not implemented");
+    return this.changeList(field, (list) => list.addItem(key, value as ControlValueFor<ItemKind> | undefined));
   }
 
   /** Deletes an item of an array field. Unmounting its element does not. */
-  removeItem<K extends ArrayFieldOf<Payload, Shapes>>(_field: K, _key: ItemKey): this {
-    throw new Error("Not implemented");
+  removeItem<K extends ArrayFieldOf<Payload, Shapes>>(field: K, key: ItemKey): this {
+    return this.changeList(field, (list) => list.removeItem(key));
   }
 
-  markFocused<K extends keyof Payload>(_field: K, ..._key: ItemKeyArg<Shapes[K]>): this {
-    throw new Error("Not implemented");
+  markFocused<K extends keyof Payload>(field: K, ...[key]: ItemKeyArg<Shapes[K]>): this {
+    return this.changeField(field, (control) => control.markFocused(key));
   }
 
-  markBlurred<K extends keyof Payload>(_field: K, ..._key: ItemKeyArg<Shapes[K]>): this {
-    throw new Error("Not implemented");
+  markBlurred<K extends keyof Payload>(field: K, ...[key]: ItemKeyArg<Shapes[K]>): this {
+    return this.changeField(field, (control) => control.markBlurred(key));
   }
 
-  markTouched<K extends keyof Payload>(_field: K, ..._key: ItemKeyArg<Shapes[K]>): this {
-    throw new Error("Not implemented");
+  markTouched<K extends keyof Payload>(field: K, ...[key]: ItemKeyArg<Shapes[K]>): this {
+    return this.changeField(field, (control) => control.markTouched(key));
   }
 
   markAllTouched(): this {
-    throw new Error("Not implemented");
+    return this.changeAll((control) => control.markTouched());
   }
 
-  setControlValue(_values: FieldValues<Payload, Shapes>): this {
-    throw new Error("Not implemented");
+  setControlValue(values: FieldValues<Payload, Shapes>): this {
+    return this.changeValues(values, (control, value) => control.setControlValue(value));
   }
 
   /** New current and initial values of the given fields. */
-  patchControlValue(_values: FieldValues<Payload, Shapes>): this {
-    throw new Error("Not implemented");
+  patchControlValue(values: FieldValues<Payload, Shapes>): this {
+    return this.changeValues(values, (control, value) => control.patchControlValue(value));
   }
 
   /** New initial values of the given fields. Never changes their current values. */
-  setInitialControlValue(_values: FieldValues<Payload, Shapes>): this {
-    throw new Error("Not implemented");
+  setInitialControlValue(values: FieldValues<Payload, Shapes>): this {
+    return this.changeValues(values, (control, value) => control.setInitialControlValue(value));
   }
 
   reset(): this {
-    throw new Error("Not implemented");
+    return this.changeAll((control) => control.reset());
   }
 
   // ---- Commands
 
   /** Returns `false` when the field has no element to focus. */
-  focusField(_field: keyof Payload, _options?: FocusOptions): boolean {
-    throw new Error("Not implemented");
+  focusField(field: keyof Payload, options?: FocusOptions): boolean {
+    const control: unknown = this.controlOf(field);
+    if (isArrayControl(control)) return control.focusElement(undefined, options);
+    return (control as FormControl<ElementKind>).focusElement(options);
   }
 
   /**
@@ -153,9 +171,89 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Shapes extends F
    * unrendered fields are invalid, nothing is focused: `focused` is `undefined` and `skipped` names
    * them, so the app can show them.
    */
-  focusFirstInvalid(_options?: FocusOptions): FocusInvalidResult<Payload> {
-    throw new Error("Not implemented");
+  focusFirstInvalid(options?: FocusOptions): FocusInvalidResult<Payload> {
+    const skipped: (keyof Payload)[] = [];
+    for (const name of this.names) {
+      if (this.controlOf(name).validationState.result !== ValidationResultEnum.Invalid) continue;
+      if (this.focusField(name, options)) return { focused: name, skipped };
+      skipped.push(name);
+    }
+    return { focused: undefined, skipped };
   }
+
+  // ---- Internal
+
+  /** The names of the fields, in the order of `fields`. */
+  private get names(): readonly (keyof Payload & string)[] {
+    return Object.keys(this.config.fields) as (keyof Payload & string)[];
+  }
+
+  private get allControls(): readonly AnyControl[] {
+    return Object.values(this.state.controls);
+  }
+
+  private controlOf(field: keyof Payload): AnyControl {
+    // Every field of the config has a control.
+    return this.state.controls[field as string] as AnyControl;
+  }
+
+  /** The adapter of an element, from the reader for its field's tag. */
+  private read(field: keyof Payload, element: unknown): ElementAdapter<ElementSnapshot> {
+    const { tag } = kinds[this.config.fields[field].kind];
+    // `ElementFor` already checked that the element is the one that this reader takes.
+    const readers = this.config.adapters as Readonly<Record<ElementTag, (element: unknown) => ElementAdapter<ElementSnapshot>>>;
+    return readers[tag](element);
+  }
+
+  /** A form with these controls instead, once the subscriptions have run. `this` when they are the same ones. */
+  private withControls(changes: Readonly<Record<string, AnyControl>>): this {
+    const isSame = Object.entries(changes).every(([name, control]) => control === this.state.controls[name]);
+    if (isSame) return this;
+    const state = settle({ ...this.state, controls: { ...this.state.controls, ...changes } });
+    return new TypedForm(this.config, state) as this;
+  }
+
+  private changeField(field: keyof Payload, change: (control: AnyControl) => AnyControl): this {
+    return this.withControls({ [field]: change(this.controlOf(field)) });
+  }
+
+  private changeList(field: keyof Payload, change: (list: AnyArrayControl) => AnyArrayControl): this {
+    // `ArrayFieldOf` already checked that the field is a list.
+    return this.changeField(field, (control) => change(control as unknown as AnyArrayControl) as unknown as AnyControl);
+  }
+
+  private changeAll(change: (control: AnyControl) => AnyControl): this {
+    return this.withControls(Object.fromEntries(this.names.map((name) => [name, change(this.controlOf(name))])));
+  }
+
+  /** `change` for each field that has a value in `values`. */
+  private changeValues(
+    values: FieldValues<Payload, Shapes>,
+    change: (control: AnyControl, value: unknown) => AnyControl,
+  ): this {
+    const given = this.names.filter((name) => values[name] !== undefined);
+    return this.withControls(Object.fromEntries(given.map((name) => [name, change(this.controlOf(name), values[name])])));
+  }
+
+  /** The value of one field for the payload, or the reasons why it has none. */
+  private convert(field: keyof Payload & string): Conversion {
+    const control = this.controlOf(field);
+    if (control.validationState.result === ValidationResultEnum.Invalid) return { reasons: reasonsOf(field, control) };
+    // The config and the control of a field always have the same kind.
+    const config = this.config.fields[field] as { toPayload(data: unknown): unknown };
+    try {
+      return { value: config.toPayload(control.data), reasons: [] };
+    } catch (error) {
+      if (!(error instanceof ToPayloadError)) throw error;
+      return { reasons: [{ field, rule: "toPayload", ...(error.message !== "" && { message: error.message }) }] };
+    }
+  }
+}
+
+/** What `toPayload` returned, or why there is no value. */
+interface Conversion {
+  readonly value?: unknown;
+  readonly reasons: readonly PayloadErrorReason[];
 }
 
 /**

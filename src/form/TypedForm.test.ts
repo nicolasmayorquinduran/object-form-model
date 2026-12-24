@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { ElementAdapter, type ElementHandle, type FrameworkAdapters } from "../element/adapter";
-import type { InputSnapshot, SelectSnapshot, TextareaSnapshot } from "../element/snapshots";
-import { ElementKind } from "../element/types";
-import { DuplicateKeyError, KindMismatchError, PayloadError, SubscriptionLoopError, ToPayloadError } from "../errors";
-import { ValidationResultEnum } from "../validation/types";
-import { createTypedForm } from "./TypedForm";
-import type { FieldsConfig } from "./types";
+import { ElementAdapter, type ElementHandle, type FrameworkAdapters } from "../element/adapter.js";
+import type { InputSnapshot, SelectSnapshot, TextareaSnapshot } from "../element/snapshots.js";
+import { ElementKind } from "../element/types.js";
+import { DuplicateKeyError, KindMismatchError, PayloadError, SubscriptionLoopError, ToPayloadError } from "../errors.js";
+import { ValidationResultEnum } from "../validation/types.js";
+import { createTypedForm } from "./TypedForm.js";
+import type { FieldsConfig } from "./types.js";
 
 // What the form adds: it creates the controls, combines them, runs the subscriptions and creates the payload.
 // What each control does is in its own tests.

@@ -1,6 +1,7 @@
-import { ValidationStrategy, type StrategiesFor } from "../ValidationStrategy";
-import { ValidationsTemplate } from "../ValidationsTemplate";
-import type { RuleConfig } from "../types";
+import { ValidationStrategy, type StrategiesFor } from "../ValidationStrategy.js";
+import { ValidationsTemplate } from "../ValidationsTemplate.js";
+import { compilePattern } from "../pattern.js";
+import type { RuleConfig } from "../types.js";
 
 /** Rules for text, search, password, hidden, tel and textarea. */
 export interface TextRules {
@@ -12,30 +13,32 @@ export interface TextRules {
 
 export class TextRequired extends ValidationStrategy<boolean, string> {
   readonly errorType = "valueMissing" as const;
-  isValid(_value: string): boolean {
-    throw new Error("Not implemented");
+  isValid(value: string): boolean {
+    return !this.parameter || value !== "";
   }
 }
 
 export class TextMinLength extends ValidationStrategy<number, string> {
   readonly errorType = "tooShort" as const;
-  isValid(_value: string): boolean {
-    throw new Error("Not implemented");
+  isValid(value: string): boolean {
+    return value.length >= this.parameter;
   }
 }
 
 export class TextMaxLength extends ValidationStrategy<number, string> {
   readonly errorType = "tooLong" as const;
-  isValid(_value: string): boolean {
-    throw new Error("Not implemented");
+  isValid(value: string): boolean {
+    return value.length <= this.parameter;
   }
 }
 
 /** The whole value must match, as in the browser. */
 export class TextPattern extends ValidationStrategy<string, string> {
   readonly errorType = "patternMismatch" as const;
-  isValid(_value: string): boolean {
-    throw new Error("Not implemented");
+  private readonly pattern = compilePattern(this.parameter);
+
+  isValid(value: string): boolean {
+    return this.pattern.test(value);
   }
 }
 
@@ -52,7 +55,7 @@ export class TextValidations extends ValidationsTemplate<TextRules, string> {
   protected readonly strategies = textStrategies;
 
   /** Empty when the value is `""`. */
-  protected isEmpty(_value: string): boolean {
-    throw new Error("Not implemented");
+  protected isEmpty(value: string): boolean {
+    return value === "";
   }
 }

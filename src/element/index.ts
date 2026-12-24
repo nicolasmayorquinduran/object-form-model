@@ -1,3 +1,3 @@
-export * from "./types";
-export * from "./snapshots";
-export * from "./adapter";
+export * from "./types.js";
+export * from "./snapshots.js";
+export * from "./adapter.js";

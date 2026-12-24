@@ -1,8 +1,8 @@
-import { FormControl } from "../FormControl";
-import type { ElementKind } from "../../element/types";
-import type { ControlValueFor, ElementStateFor } from "../../kind/types";
-import type { ValidationContext } from "../../validation/types";
-import { FileValidations } from "../../validation/sets/FileValidations";
+import { FormControl } from "../FormControl.js";
+import type { ElementKind } from "../../element/types.js";
+import type { ControlValueFor, ElementStateFor } from "../../kind/types.js";
+import type { ValidationContext } from "../../validation/types.js";
+import { FileValidations } from "../../validation/sets/FileValidations.js";
 
 /**
  * Control for `<input type="file">`. Its `controlValue` is the snapshot's `files`. `setControlValue(files)` is allowed even though a browser cannot
@@ -23,6 +23,10 @@ export class FileControl extends FormControl<ElementKind.File> {
 
   protected get elementState(): ElementStateFor<ElementKind.File> {
     return { files: this.held.snapshot.files, disabled: this.held.snapshot.disabled };
+  }
+
+  protected get attributeNames() {
+    return ["required", "accept"] as const;
   }
 
   protected get context(): ValidationContext {

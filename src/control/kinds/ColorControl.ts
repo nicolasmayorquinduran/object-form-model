@@ -1,8 +1,8 @@
-import { FormControl } from "../FormControl";
-import type { ElementKind } from "../../element/types";
-import type { ControlValueFor, ElementStateFor } from "../../kind/types";
-import type { ValidationContext } from "../../validation/types";
-import { ColorValidations } from "../../validation/sets/SpecificPatternValidations";
+import { FormControl } from "../FormControl.js";
+import type { ElementKind } from "../../element/types.js";
+import type { ControlValueFor, ElementStateFor } from "../../kind/types.js";
+import type { ValidationContext } from "../../validation/types.js";
+import { ColorValidations } from "../../validation/sets/SpecificPatternValidations.js";
 
 /**
  * Control for `<input type="color">`. Its `controlValue` is the snapshot's `value`.
@@ -22,6 +22,10 @@ export class ColorControl extends FormControl<ElementKind.Color> {
 
   protected get elementState(): ElementStateFor<ElementKind.Color> {
     return { value: this.held.snapshot.value, disabled: this.held.snapshot.disabled };
+  }
+
+  protected get attributeNames() {
+    return [] as const;
   }
 
   protected get context(): ValidationContext {

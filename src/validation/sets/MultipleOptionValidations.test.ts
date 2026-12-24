@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ValidationResultEnum, type ValidationContext } from "../types";
-import { MultipleOptionValidations, type MultipleOptionRules, type MultipleOptionValue } from "./MultipleOptionValidations";
+import { ValidationResultEnum, type ValidationContext } from "../types.js";
+import { MultipleOptionValidations, type MultipleOptionRules, type MultipleOptionValue } from "./MultipleOptionValidations.js";
 
 const { Valid, Invalid, NotApplicable } = ValidationResultEnum;
 

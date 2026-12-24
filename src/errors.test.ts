@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ElementKind } from "./element/types";
+import { ElementKind } from "./element/types.js";
 import {
   DuplicateKeyError,
   FormModelError,
@@ -13,7 +13,7 @@ import {
   SubscriptionLoopError,
   ToPayloadError,
   type PayloadErrorReason,
-} from "./errors";
+} from "./errors.js";
 
 describe("library errors", () => {
   it.each([

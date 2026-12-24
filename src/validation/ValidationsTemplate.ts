@@ -1,5 +1,5 @@
-import { ValidationResultEnum, type ErrorState, type RulesState, type ValidationContext } from "./types";
-import type { BuiltInValidationStrategy, StrategiesFor, ValidationStrategy } from "./ValidationStrategy";
+import { ValidationResultEnum, type ErrorState, type RulesState, type ValidationContext } from "./types.js";
+import type { BuiltInValidationStrategy, StrategiesFor, ValidationStrategy } from "./ValidationStrategy.js";
 
 /**
  * The rules of one value family, validating one `Value` type. Holds only static rule

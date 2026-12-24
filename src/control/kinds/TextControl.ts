@@ -1,10 +1,10 @@
-import { FormControl } from "../FormControl";
-import type { ElementKind, TextInputKind } from "../../element/types";
-import type { ControlValueFor, ElementStateFor, HeldFor, RulesFor, ValidatedValueFor } from "../../kind/types";
-import type { ValidationContext } from "../../validation/types";
-import type { ValidationsTemplate } from "../../validation/ValidationsTemplate";
-import { TextValidations } from "../../validation/sets/TextValidations";
-import { EmailValidations, UrlValidations } from "../../validation/sets/SpecificPatternValidations";
+import { FormControl } from "../FormControl.js";
+import type { ElementKind, TextInputKind } from "../../element/types.js";
+import type { ControlValueFor, ElementStateFor, HeldFor, RulesFor, ValidatedValueFor } from "../../kind/types.js";
+import type { ValidationContext } from "../../validation/types.js";
+import type { ValidationsTemplate } from "../../validation/ValidationsTemplate.js";
+import { TextValidations } from "../../validation/sets/TextValidations.js";
+import { EmailValidations, UrlValidations } from "../../validation/sets/SpecificPatternValidations.js";
 
 /**
  * Control for text, search, password, hidden, email, url and tel. Its `controlValue` is the snapshot's `value`.
@@ -20,6 +20,10 @@ abstract class TextLikeControl<K extends TextInputKind> extends FormControl<K> {
 
   protected get elementState(): ElementStateFor<K> {
     return { value: this.held.snapshot.value, disabled: this.held.snapshot.disabled } as ElementStateFor<K>;
+  }
+
+  protected get attributeNames() {
+    return ["required", "minLength", "maxLength", "pattern"] as const;
   }
 
   protected get context(): ValidationContext {
