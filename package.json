@@ -1,5 +1,5 @@
 {
-  "name": "@developing-out-of-curiosity-ts/object-form-model",
+  "name": "@developing-out-of-curiosity-ts/typed-form",
   "version": "0.0.1",
   "description": "Framework-agnostic TypeScript library for form state, validation, and payload construction",
   "type": "module",

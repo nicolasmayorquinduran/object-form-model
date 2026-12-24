@@ -1,4 +1,4 @@
-# @developing-out-of-curiosity-ts/object-form-model
+# @developing-out-of-curiosity-ts/typed-form
 
 > Framework-agnostic TypeScript library for form state, validation, and payload construction.
 
@@ -9,7 +9,7 @@
 
 ## Overview
 
-`object-form-model` keeps form state, validation rules and payload construction in a pure TypeScript layer that knows nothing about the DOM or about any framework. A framework integration (React, Vue, Svelte, plain DOM) gives the library snapshots of its elements and renders the immutable state it gets back.
+`typed-form` keeps form state, validation rules and payload construction in a pure TypeScript layer that knows nothing about the DOM or about any framework. A framework integration (React, Vue, Svelte, plain DOM) gives the library snapshots of its elements and renders the immutable state it gets back.
 
 The library follows the browser's model: validation rules belong to the element kind, empty optional fields pass, and disabled fields are not validated. Every field is typed end to end, from its config through to the payload DTO.
 
@@ -20,7 +20,7 @@ The library follows the browser's model: validation rules belong to the element 
 ## Installation
 
 ```bash
-npm install @developing-out-of-curiosity-ts/object-form-model
+npm install @developing-out-of-curiosity-ts/typed-form
 ```
 
 ---
@@ -65,7 +65,7 @@ element ─▶ adapters[tag](element) ─▶ ElementAdapter { snapshot, handle }
 ## Quick start
 
 ```ts
-import { createTypedForm, ElementKind, ValidationResultEnum } from "@developing-out-of-curiosity-ts/object-form-model";
+import { createTypedForm, ElementKind, ValidationResultEnum } from "@developing-out-of-curiosity-ts/typed-form";
 import { reactAdapters } from "some-react-integration"; // framework package
 
 interface User {
@@ -586,7 +586,7 @@ try {
 A framework package supplies a reader per tag, then calls the form from its event handlers.
 
 ```ts
-import { ElementAdapter, type FrameworkAdapters } from "@developing-out-of-curiosity-ts/object-form-model";
+import { ElementAdapter, type FrameworkAdapters } from "@developing-out-of-curiosity-ts/typed-form";
 
 const handle = (el: HTMLElement) => ({ focus: (o?: FocusOptions) => el.focus(o), blur: () => el.blur() });
 
