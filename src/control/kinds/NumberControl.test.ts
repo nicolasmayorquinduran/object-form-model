@@ -164,6 +164,14 @@ describe("NumberControl", () => {
       expect(control.update(element18).validationState.result).toBe(Valid);
     });
 
+    it("does not validate a disabled field, but keeps its number", () => {
+      const rules: NumberRules = { min: { parameter: 18 } };
+      const disabledElement9 = new ElementAdapter({ ...emptySnapshot, disabled: true, value: "9" }, handle);
+      const control = new NumberControl(noElement, rules, init).update(disabledElement9);
+      expect(control.validationState.result).toBe(NotApplicable);
+      expect(control.data).toEqual({ controlValue: 9, value: "9", badInput: false, disabled: true });
+    });
+
     it("gives the custom rules the number, and the text of the input as `value`", () => {
       const validate = vi.fn<CustomRule<ElementKind.Number>["validate"]>(() => Valid);
       const customRules = [{ name: "custom", validate }];

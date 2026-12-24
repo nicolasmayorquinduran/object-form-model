@@ -108,6 +108,20 @@ describe("CheckboxControl", () => {
       expect(control.update(checkedElement).validationState.result).toBe(NotApplicable);
     });
 
+    it("does not validate a disabled field, but keeps whether it is checked", () => {
+      const control = new CheckboxControl(noElement, required, init);
+      const disabledElement = new ElementAdapter({ ...uncheckedSnapshot, disabled: true }, handle);
+      expect(control.update(disabledElement).validationState.result).toBe(NotApplicable);
+
+      const disabledCheckedElement = new ElementAdapter({ ...uncheckedSnapshot, disabled: true, checked: true }, handle);
+      expect(control.update(disabledCheckedElement).data).toEqual({
+        controlValue: true,
+        checked: true,
+        value: "optionA",
+        disabled: true,
+      });
+    });
+
     it("gives the custom rules `checked` and the element's `value`", () => {
       const validate = vi.fn<CustomRule<ElementKind.Checkbox>["validate"]>(() => Valid);
       const customRules = [{ name: "custom", validate }];

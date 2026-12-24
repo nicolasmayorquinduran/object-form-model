@@ -95,6 +95,19 @@ describe("TimeControl", () => {
     expect(() => new TimeControl(noElement, noRules, init).update(timeElement)).toThrow(KindMismatchError);
   });
 
+  it("does not validate a disabled field, but keeps its value", () => {
+    const rules: DateRules = { min: { parameter: "2024-06-01" } };
+    const disabledMayElement = new ElementAdapter({ ...emptySnapshot, disabled: true, value: "2024-05-04" }, handle);
+    const control = new TimeControl(noElement, rules, init).update(disabledMayElement);
+    expect(control.validationState.result).toBe(NotApplicable);
+    expect(control.data).toEqual({
+      controlValue: "2024-05-04",
+      value: "2024-05-04",
+      badInput: false,
+      disabled: true,
+    });
+  });
+
   it("gives the custom rules the text of the input", () => {
     const validate = vi.fn<CustomRule<ElementKind.Date>["validate"]>(() => Valid);
     const customRules = [{ name: "custom", validate }];
