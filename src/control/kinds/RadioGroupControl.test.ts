@@ -157,6 +157,20 @@ describe("RadioGroupControl", () => {
       expect(original.controlValue).toBe("red");
     });
 
+    it.each([
+      { name: "without an element, removes every option", hide: [undefined] },
+      { name: "option by option, when the checked one is the last", hide: [green, checkedRed] },
+    ])("keeps the value when the whole group is hidden: $name", ({ hide }) => {
+      const control = new RadioGroupControl([checkedRed, green], noRules, init);
+      const hidden = hide.reduce((current, element) => current.removeElement(element), control);
+      expect(hidden.data).toEqual({ controlValue: "red", value: "red", options: [], disabled: false });
+      expect(hidden.hasChanged).toBe(false);
+
+      const shown = hidden.update(red).update(green);
+      expect(shown.controlValue).toBe("");
+      expect(hidden.update(checkedRed).update(green)).toMatchObject({ controlValue: "red", hasChanged: false });
+    });
+
     it("finds the option by its value, even when the rest of the snapshot is old", () => {
       const control = new RadioGroupControl([red, green], noRules, init).update(checkedRed).removeElement(red);
       expect(control.data.options).toEqual([{ value: "green", selected: false, disabled: false }]);

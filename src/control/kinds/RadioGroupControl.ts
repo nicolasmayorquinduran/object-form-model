@@ -68,11 +68,16 @@ export class RadioGroupControl extends FormControl<ElementKind.RadioGroup> {
     return this.copy({ held, state: { ...initial, missingValue } });
   }
 
-  /** The option to remove is the one with the element's `value`. */
+  /**
+   * Removes the option with the element's `value`, or the whole group without an element. The value goes away with
+   * its option, but not when no option is left: the group is only hidden, and the value waits for it.
+   */
   override removeElement(adapter?: AdapterFor<ElementKind.RadioGroup>): this {
-    const held = this.held.filter((o) => o.snapshot.value !== adapter?.snapshot.value);
+    const held = adapter ? this.held.filter((o) => o.snapshot.value !== adapter.snapshot.value) : [];
     if (held.length === this.held.length) return this;
-    return this.copy({ held, state: { initialControlValue: this.initialControlValue } });
+    const isHidden = held.length === 0 && this.controlValue !== "";
+    const missingValue = isHidden ? this.controlValue : this.state.missingValue;
+    return this.copy({ held, state: { initialControlValue: this.initialControlValue, missingValue } });
   }
 
   override focusElement(options?: FocusOptions): boolean {

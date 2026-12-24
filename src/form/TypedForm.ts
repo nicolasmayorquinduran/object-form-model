@@ -99,7 +99,7 @@ export class TypedForm<Payload, Elements extends ElementsByTag, Shapes extends F
 
   /**
    * The framework unmounted an element. Array fields take the item's key. Radio groups need the element to
-   * know which option left; for other fields it is optional.
+   * know which option left: without it, the whole group is hidden and keeps its value. For other fields it is optional.
    */
   removeElement<K extends keyof Payload>(
     field: K,
