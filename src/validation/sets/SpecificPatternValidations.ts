@@ -1,55 +1,66 @@
-import { ValidationStrategy } from "../ValidationStrategy";
-import { ValidationsTemplate } from "../ValidationsTemplate";
-import { TextRequired, TextMinLength, TextMaxLength } from "./TextValidations";
-import type { ValidatorInput } from "../ValidatorInput";
+import { BuiltInValidationStrategy, type StrategiesFor } from "../ValidationStrategy.js";
+import { ValidationsTemplate } from "../ValidationsTemplate.js";
+import type { MessageRule } from "../types.js";
+import { textStrategies, type TextRules } from "./TextValidations.js";
 
-/** Type strategy overridden per subtype — email, tel, url. Pattern is n/a for all. */
-export class EmailType extends ValidationStrategy<boolean> {
+/** Text rules plus a built-in `type` check. Used by email, url and color. */
+export interface SpecificPatternRules extends TextRules {
+  readonly type?: MessageRule;
+}
+
+// From https://html.spec.whatwg.org/multipage/input.html#valid-e-mail-address
+const emailPattern =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+
+/** The browser's "valid email address" check (WHATWG HTML), not RFC 5322. */
+export class EmailType extends BuiltInValidationStrategy<string> {
   readonly errorType = "typeMismatch" as const;
-  isValid(_input: ValidatorInput): boolean {
-    throw new Error("Not implemented");
+  isValid(value: string): boolean {
+    return emailPattern.test(value);
   }
 }
 
-export class TelType extends ValidationStrategy<boolean> {
+/** The value parses as an absolute URL. */
+export class UrlType extends BuiltInValidationStrategy<string> {
   readonly errorType = "typeMismatch" as const;
-  isValid(_input: ValidatorInput): boolean {
-    throw new Error("Not implemented");
+  isValid(value: string): boolean {
+    try {
+      new URL(value);
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 
-export class UrlType extends ValidationStrategy<boolean> {
+/** `#rrggbb`. A color picker cannot produce anything else, but `setControlValue` can. */
+export class ColorType extends BuiltInValidationStrategy<string> {
   readonly errorType = "typeMismatch" as const;
-  isValid(_input: ValidatorInput): boolean {
-    throw new Error("Not implemented");
+  isValid(value: string): boolean {
+    return /^#[0-9a-f]{6}$/i.test(value);
   }
 }
 
-/** Extends TextValidations behaviour: inherits required/minLength/maxLength, overrides type, omits pattern. */
-export abstract class SpecificPatternValidations extends ValidationsTemplate {}
+/**
+ * Text validations plus a built-in `type` check, which always runs, whether or not a
+ * `pattern` is configured. Reuses `textStrategies` instead of extending
+ * TextValidations, because a subclass cannot widen the typed rule keys of its parent.
+ */
+export abstract class SpecificPatternValidations extends ValidationsTemplate<SpecificPatternRules, string> {
+  /** Empty when the value is `""`. */
+  protected isEmpty(value: string): boolean {
+    return value === "";
+  }
+}
 
 export class EmailValidations extends SpecificPatternValidations {
-  protected readonly strategies = {
-    required:  TextRequired,
-    minLength: TextMinLength,
-    maxLength: TextMaxLength,
-    // type strategy deliberately omitted here — will be in the TypedForm registry
-    // pattern is n/a for specific-pattern subtypes
-  };
-}
-
-export class TelValidations extends SpecificPatternValidations {
-  protected readonly strategies = {
-    required:  TextRequired,
-    minLength: TextMinLength,
-    maxLength: TextMaxLength,
-  };
+  protected readonly strategies: StrategiesFor<SpecificPatternRules, string> = { ...textStrategies, type: EmailType };
 }
 
 export class UrlValidations extends SpecificPatternValidations {
-  protected readonly strategies = {
-    required:  TextRequired,
-    minLength: TextMinLength,
-    maxLength: TextMaxLength,
-  };
+  protected readonly strategies: StrategiesFor<SpecificPatternRules, string> = { ...textStrategies, type: UrlType };
+}
+
+export class ColorValidations extends SpecificPatternValidations {
+  protected readonly strategies: StrategiesFor<SpecificPatternRules, string> = { ...textStrategies, type: ColorType };
 }

@@ -1,16 +1,36 @@
-import { ValidationStrategy } from "../ValidationStrategy";
-import { ValidationsTemplate } from "../ValidationsTemplate";
-import type { ValidatorInput } from "../ValidatorInput";
+import { BuiltInValidationStrategy, ValidationStrategy, type StrategiesFor } from "../ValidationStrategy.js";
+import { ValidationsTemplate } from "../ValidationsTemplate.js";
+import type { MessageRule, RuleConfig, ValidationContext } from "../types.js";
 
-export class SingleOptionRequired extends ValidationStrategy<boolean> {
+/** Rules for a single select and a radio group. */
+export interface SingleOptionRules {
+  readonly required?: RuleConfig<boolean>;
+  readonly type?: MessageRule;
+}
+
+export class SingleOptionRequired extends ValidationStrategy<boolean, string> {
   readonly errorType = "valueMissing" as const;
-  isValid(_input: ValidatorInput): boolean {
-    throw new Error("Not implemented");
+  isValid(value: string): boolean {
+    return !this.parameter || value !== "";
   }
 }
 
-export class SingleOptionValidations extends ValidationsTemplate {
-  protected readonly strategies = {
+/** Built in: the selected value is in the context's `available`. */
+export class SingleOptionType extends BuiltInValidationStrategy<string> {
+  readonly errorType = "typeMismatch" as const;
+  isValid(value: string, { available = [] }: ValidationContext): boolean {
+    return available.includes(value);
+  }
+}
+
+export class SingleOptionValidations extends ValidationsTemplate<SingleOptionRules, string> {
+  protected readonly strategies: StrategiesFor<SingleOptionRules, string> = {
     required: SingleOptionRequired,
+    type: SingleOptionType,
   };
+
+  /** Empty when nothing, or a placeholder with `value=""`, is selected. */
+  protected isEmpty(value: string): boolean {
+    return value === "";
+  }
 }
