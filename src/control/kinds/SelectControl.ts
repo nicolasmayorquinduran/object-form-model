@@ -31,7 +31,7 @@ export class SelectControl extends FormControl<ElementKind.Select> {
   protected get context(): ValidationContext {
     return {
       disabled: this.held.snapshot.disabled,
-      available: this.held.snapshot.options.filter((o) => !o.disabled).map((o) => o.value),
+      available: this.held.snapshot.options.map((o) => o.value),
     };
   }
 }
@@ -63,7 +63,7 @@ export class SelectMultipleControl extends FormControl<ElementKind.SelectMultipl
   protected get context(): ValidationContext {
     return {
       disabled: this.held.snapshot.disabled,
-      available: this.held.snapshot.options.filter((o) => !o.disabled).map((o) => o.value),
+      available: this.held.snapshot.options.map((o) => o.value),
     };
   }
 }

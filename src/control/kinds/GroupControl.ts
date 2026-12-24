@@ -16,7 +16,7 @@ export abstract class GroupControl<K extends GroupKind> extends FormControl<K> {
     const options: readonly InputAdapter[] = this.held;
     return {
       disabled: options.length > 0 && options.every((o) => o.snapshot.disabled),
-      available: options.filter((o) => !o.snapshot.disabled).map((o) => o.snapshot.value),
+      available: options.map((o) => o.snapshot.value),
     };
   }
 }

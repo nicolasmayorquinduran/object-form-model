@@ -4,7 +4,7 @@ import { SingleOptionValidations, type SingleOptionRules } from "./SingleOptionV
 
 const { Valid, Invalid, NotApplicable } = ValidationResultEnum;
 
-/** The values of the options that the user can choose. Disabled options are left out. */
+/** The values of all the options, disabled ones included. */
 const available = ["", "red", "green"]; // "" is a placeholder: <option value="">Choose a color</option>
 
 const enabled: ValidationContext = { disabled: false, available };

@@ -221,6 +221,7 @@ control.setControlValue(true).data; // { controlValue: true,  checked: true,  va
 - **`initialControlValue` is inferred.** It's whatever `patchControlValue` or `setInitialControlValue` last set. If neither was called, it's the value that a [subscription](#subscriptions) set when the form was created, or else the first snapshot taken from the element. If `setControlValue` is called before any element is read, the initial value stays empty, so it counts as a change.
 - **`hasChanged`** compares the current value with `initialControlValue` (shallow comparison). Unreadable text in a number or time field (such as `1e`) always counts as a change, although its value looks empty.
 - **`reset()`** restores `initialControlValue` and clears `isTouched`.
+- **Selects.** A value that isn't in the options is kept, so data set before the element is read isn't lost, but the `type` rule reports it as `Invalid`. Once the element is read, its selection wins. A selected option that is disabled is still valid, and stays in the payload. In a multiple select the order of the values doesn't matter: the same values in another order aren't a change.
 
 ### Validation context
 
@@ -230,7 +231,7 @@ Each validation set is typed by the value it validates (`ValidationsTemplate<Rul
 interface ValidationContext {
   readonly disabled: boolean;               // a disabled field isn't validated
   readonly badInput?: boolean;              // number and time kinds: the user typed something unreadable ("1e"); counts as a value
-  readonly available?: readonly ItemKey[];  // values of the enabled options, or keys of the enabled items, for the built-in `type` check
+  readonly available?: readonly ItemKey[];  // values of all the options, or keys of the enabled items, for the built-in `type` check
 }
 ```
 
@@ -264,7 +265,7 @@ A radio group is several `<input>`s that share a `name`, like the browser's `Rad
 - Only one option stays checked: when an option arrives checked, the others become unchecked (the browser fires no event on the radio that gets unchecked).
 - When an option unmounts, the framework calls **`removeElement(field, element)`**. If that option was checked, its value goes away with it.
 - `focusElement` goes to the checked option, or else to the first enabled one.
-- Disabled options are left out of `available`. The group is disabled when every option is.
+- The group is disabled when every option is. A single disabled option can't be chosen by the user, but if it is already checked, its value stays valid.
 
 ### Array fields
 

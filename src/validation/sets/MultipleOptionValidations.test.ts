@@ -4,7 +4,7 @@ import { MultipleOptionValidations, type MultipleOptionRules, type MultipleOptio
 
 const { Valid, Invalid, NotApplicable } = ValidationResultEnum;
 
-/** The values of the options that the user can choose. Disabled options are left out. */
+/** The values of all the options, disabled ones included. */
 const available = ["red", "green", "yellow", "black"];
 
 const enabled: ValidationContext = { disabled: false, available };
